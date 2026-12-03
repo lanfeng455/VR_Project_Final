@@ -54,6 +54,28 @@ namespace Game.Interaction
         [Tooltip("把正文显示到纸面上的文本，可留空。")]
         [SerializeField] private TMP_Text bodyText;
 
+        [Serializable]
+        public sealed class ReadVersion
+        {
+            [Tooltip("仅编辑器辨认，例如「涂黑版」「完整版」。")]
+            public string name;
+
+            [Tooltip("按顺序播放的录音；留空则该版本回退到 TTS。")]
+            public AudioClip[] clips;
+
+            [Tooltip("与 clips 一一对应的字幕；" +
+                     "数量不够时，多出的片段不显示字幕。")]
+            public string[] subtitles;
+        }
+
+        [Header("预录音频（优先于 TTS）")]
+        [Tooltip("配了录音就直接播放，不再调用 LLM / TTS；" +
+                 "可配多个版本，运行时用 SetVersion 切换。")]
+        [SerializeField] private ReadVersion[] readVersions;
+
+        [Tooltip("当前使用的版本序号。")]
+        [SerializeField] private int currentVersion;
+
         [Header("朗读")]
         [Tooltip("留空时使用场景里的 LunaTTSController.Instance。")]
         [SerializeField] private LunaTTSController tts;
@@ -81,8 +103,23 @@ namespace Game.Interaction
         [SerializeField] private Canvas rayCanvas;
 
         private Coroutine readRoutine;
+        private AudioSource audioSource;
 
         public bool IsReading => readRoutine != null;
+
+        public int CurrentVersion => currentVersion;
+
+        public int VersionCount =>
+            readVersions != null ? readVersions.Length : 0;
+
+        /// <summary>切换朗读版本（例如从涂黑版切到完整版）。</summary>
+        public void SetVersion(int index)
+        {
+            if (readVersions == null || readVersions.Length == 0)
+                return;
+
+            currentVersion = Mathf.Clamp(index, 0, readVersions.Length - 1);
+        }
 
         public string Body => body;
 
@@ -123,6 +160,9 @@ namespace Game.Interaction
         {
             CanvasRayRegistry.Unregister(rayCanvas);
 
+            if (audioSource != null)
+                audioSource.Stop();
+
             // 协程会随组件禁用被 Unity 停掉，这里同步清掉句柄，
             // 否则重新激活后 IsReading 会一直为 true，按钮再也点不动。
             readRoutine = null;
@@ -149,6 +189,16 @@ namespace Game.Interaction
 
             Debug.Log("[LUNA DIARY] read requested.");
 
+            ReadVersion version = ActiveVersion();
+
+            if (version != null &&
+                version.clips != null &&
+                version.clips.Length > 0)
+            {
+                readRoutine = StartCoroutine(PlayClipsRoutine(version));
+                return;
+            }
+
             readRoutine = StartCoroutine(ReadRoutine());
         }
 
@@ -171,6 +221,70 @@ namespace Game.Interaction
         {
             if (testButtonRoot != null)
                 testButtonRoot.SetActive(enableTestButton);
+        }
+
+        private ReadVersion ActiveVersion()
+        {
+            if (readVersions == null || readVersions.Length == 0)
+                return null;
+
+            int index = Mathf.Clamp(
+                currentVersion, 0, readVersions.Length - 1);
+
+            return readVersions[index];
+        }
+
+        private AudioSource ResolveAudioSource()
+        {
+            if (audioSource == null)
+                audioSource = GetComponent<AudioSource>();
+
+            if (audioSource == null)
+            {
+                audioSource = gameObject.AddComponent<AudioSource>();
+                audioSource.playOnAwake = false;
+                audioSource.spatialBlend = 1f;
+                audioSource.rolloffMode = AudioRolloffMode.Linear;
+                audioSource.minDistance = 0.3f;
+                audioSource.maxDistance = 8f;
+            }
+
+            return audioSource;
+        }
+
+        /// <summary>按顺序播放预录音频，跳过 LLM 与 TTS，并同步显示字幕。</summary>
+        private IEnumerator PlayClipsRoutine(ReadVersion version)
+        {
+            AudioClip[] clips = version.clips;
+            AudioSource source = ResolveAudioSource();
+
+            for (int i = 0; i < clips.Length; i++)
+            {
+                if (clips[i] == null)
+                    continue;
+
+                string subtitle =
+                    version.subtitles != null && i < version.subtitles.Length
+                        ? version.subtitles[i]
+                        : null;
+
+                if (!string.IsNullOrWhiteSpace(subtitle))
+                    DialogueBubble.Show(subtitle);
+
+                source.clip = clips[i];
+                source.Play();
+
+                while (source.isPlaying)
+                    yield return null;
+
+                DialogueBubble.HideCurrent();
+
+                yield return new WaitForSecondsRealtime(0.15f);
+            }
+
+            Debug.Log("[LUNA DIARY] recorded read finished.");
+
+            readRoutine = null;
         }
 
         private IEnumerator ReadRoutine()

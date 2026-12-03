@@ -10,6 +10,8 @@
 /Build/
 /Builds/
 /.vs/
+/.idea/
+/.trae/
 *.csproj
 *.sln
 *.slnx
@@ -20,9 +22,16 @@
 
 # Local recovery report
 /RecoveryValidation.txt
+/Assets/_Recovery/
+
+# Local scratch files
+tmp_*.txt
 
 # Local API secrets (never commit)
 /Assets/Resources/LLM/llm-config.json
 /Assets/Resources/LLM/llm-config.json.meta
 /Assets/Resources/TTS/tts-config.json
 /Assets/Resources/TTS/tts-config.json.meta
+
+# Local art experiments (move to proper folder if needed)
+/Assets/Xinyu\ HONG/

@@ -72,7 +72,7 @@ namespace Game.TTS
         [Header("Audio Diagnostics")]
         [Tooltip("播放前后打印音频链路诊断（限频）：clip 的声道/采样率/峰值、" +
                  "声源参数、监听器音量与距离衰减。建议一直开着。")]
-        [SerializeField] private bool audioDiagnostics = true;
+        [SerializeField] private bool audioDiagnostics = false;
 
         [Tooltip("3D 声源在当前距离上的估算增益低于该值时，本句改用 2D 播放，" +
                  "避免「播了但完全听不见」。")]
@@ -163,6 +163,10 @@ namespace Game.TTS
         /// </summary>
         private const float AbnormalClipPeak = 0.02f;
 
+        // 单次合成请求的文本上限。长句在逗号/分号处再切短，
+        // 避免一次请求合成太久而超时（超时会让后续句子全部没声）。
+        private const int SpeechChunkChars = 90;
+
         public AudioRoute CurrentRoute => audioRoute;
         public string ProviderName => provider != null ? provider.Name : "none";
         public string ProviderVoice => provider != null ? provider.Voice : string.Empty;
@@ -170,6 +174,13 @@ namespace Game.TTS
         public string CacheDirectory => cache != null ? cache.DirectoryPath : string.Empty;
         public bool IsSpeaking => speechActive;
         public bool IsThinkingVisible => thinkingVisible;
+
+        /// <summary>排查用：一句话卡住时把内部状态打进日志。</summary>
+        public string DebugState =>
+            "gen=" + generation +
+            " active=" + speechActive +
+            " routine=" + (speechRoutine != null) +
+            " bubblePending=" + bubbleSpeechPending;
 
         private void Awake()
         {
@@ -254,10 +265,11 @@ namespace Game.TTS
 
             StopSpeechRoutine();
 
-            List<string> sentences = SentenceSplitter.Split(
+            List<string> sentences = SentenceSplitter.SplitForSpeech(
                 text,
                 minSentenceChars,
-                maxSentenceChars
+                maxSentenceChars,
+                SpeechChunkChars
             );
 
             if (sentences.Count == 0)
@@ -277,10 +289,11 @@ namespace Game.TTS
 
             StopSpeechRoutine();
 
-            List<string> sentences = SentenceSplitter.Split(
+            List<string> sentences = SentenceSplitter.SplitForSpeech(
                 text,
                 1,
-                maxSentenceChars
+                maxSentenceChars,
+                SpeechChunkChars
             );
 
             BeginSpeech(sentences, false);
@@ -299,7 +312,7 @@ namespace Game.TTS
             speechActive = true;
             audioChainLogged = false;
             speechRoutine = StartCoroutine(
-                SpeakRoutine(sentences, gen, ownsBubble)
+                SpeakRoutine(sentences, gen, ownsBubble, false)
             );
         }
 
@@ -601,7 +614,9 @@ namespace Game.TTS
             {
                 tvSource.playOnAwake = false;
                 tvSource.loop = false;
-                tvSource.spatialBlend = 1f;
+                // 客厅与卧室各有一块屏，声音只保留这一路 2D 声源，
+                // 不随距离衰减，两个房间听到的是同一份语音。
+                tvSource.spatialBlend = 0f;
                 tvSource.dopplerLevel = 0f;
                 tvSource.mute = false;
                 tvSource.volume = Mathf.Clamp01(volume);
@@ -704,10 +719,11 @@ namespace Game.TTS
                 return;
             }
 
-            List<string> sentences = SentenceSplitter.Split(
+            List<string> sentences = SentenceSplitter.SplitForSpeech(
                 text,
                 minSentenceChars,
-                maxSentenceChars
+                maxSentenceChars,
+                SpeechChunkChars
             );
 
             if (sentences.Count == 0)
@@ -719,11 +735,16 @@ namespace Game.TTS
             generation++;
             int gen = generation;
 
+            // 气泡里是否已经有调用方准备好的最终显示
+            // （例如可讨论物体的双语字幕）：TTS 此时只负责朗读，
+            // 不能 ShowThinking 或 ShowSentence 覆盖它。
+            bool hasOwnDisplay = DialogueBubble.Instance.SpeechSourceHasOwnDisplay;
+
             bubbleSpeechPending = true;
             speechActive = true;
 
             speechRoutine = StartCoroutine(
-                SpeakRoutine(sentences, gen, true)
+                SpeakRoutine(sentences, gen, true, hasOwnDisplay)
             );
         }
 
@@ -746,21 +767,109 @@ namespace Game.TTS
 
         // ---------------- 朗读流水线 ----------------
 
+        /// <summary>
+        /// 复盘等外部系统显式调用：显示端已经自己画好双语字幕，
+        /// 这里只负责朗读，并在结束时精确回调一次，调用方不必
+        /// 轮询 IsSpeaking（那个标志一旦被上一句卡住，整段就再也不会出声）。
+        /// </summary>
+        public void SpeakBilingual(string text, Action onFinished)
+        {
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                onFinished?.Invoke();
+                return;
+            }
+
+            StopSpeechRoutine();
+
+            List<string> sentences = SentenceSplitter.SplitForSpeech(
+                text,
+                minSentenceChars,
+                maxSentenceChars,
+                SpeechChunkChars
+            );
+
+            if (sentences.Count == 0)
+            {
+                DialogueBubble.Instance?.NotifySpeechFinished();
+                onFinished?.Invoke();
+                return;
+            }
+
+            generation++;
+            int gen = generation;
+
+            speechActive = true;
+            audioChainLogged = false;
+            bubbleSpeechPending = true;
+
+            speechRoutine = StartCoroutine(
+                SpeakRoutine(sentences, gen, true, true, onFinished)
+            );
+        }
+
         private IEnumerator SpeakRoutine(
             List<string> sentences,
             int gen,
-            bool ownsBubble)
+            bool ownsBubble,
+            bool hasOwnDisplay)
         {
+            yield return SpeakRoutineCore(
+                sentences,
+                gen,
+                ownsBubble,
+                hasOwnDisplay
+            );
+        }
+
+        private IEnumerator SpeakRoutine(
+            List<string> sentences,
+            int gen,
+            bool ownsBubble,
+            bool hasOwnDisplay,
+            Action onFinished)
+        {
+            yield return SpeakRoutineCore(
+                sentences,
+                gen,
+                ownsBubble,
+                hasOwnDisplay
+            );
+
+            Debug.Log(
+                $"[LUNA TTS] speak end: gen={gen} " +
+                $"sentences={sentences.Count}",
+                this
+            );
+
+            onFinished?.Invoke();
+        }
+
+        private IEnumerator SpeakRoutineCore(
+            List<string> sentences,
+            int gen,
+            bool ownsBubble,
+            bool hasOwnDisplay)
+        {
+            Debug.Log(
+                $"[LUNA TTS] speak begin: gen={gen} " +
+                $"sentences={sentences.Count} ownDisplay={hasOwnDisplay}",
+                this
+            );
+
             if (sentences.Count == 0)
             {
                 FinishSpeech(gen, ownsBubble);
                 yield break;
             }
 
-            Debug.Log(
-                "[LUNA TTS] speak begin: sentences=" + sentences.Count +
-                " gen=" + gen
-            );
+            if (audioDiagnostics)
+            {
+                Debug.Log(
+                    "[LUNA TTS] speak begin: sentences=" + sentences.Count +
+                    " gen=" + gen + " ownDisplay=" + hasOwnDisplay
+                );
+            }
 
             ClipJob current = null;
             bool waiting = true;
@@ -778,7 +887,8 @@ namespace Game.TTS
                 )
             );
 
-            if (waiting)
+            // 调用方已有最终显示时不能弹 THINKING 覆盖它。
+            if (waiting && !hasOwnDisplay)
                 ShowThinking();
 
             while (waiting && gen == generation)
@@ -793,7 +903,8 @@ namespace Game.TTS
                     sentences,
                     0,
                     gen,
-                    ownsBubble
+                    ownsBubble,
+                    hasOwnDisplay
                 );
 
                 yield break;
@@ -826,7 +937,9 @@ namespace Game.TTS
                     );
                 }
 
-                ShowSentence(sentences[i]);
+                // 调用方已有最终显示时，只朗读、不要覆盖气泡文案。
+                if (!hasOwnDisplay)
+                    ShowSentence(sentences[i]);
 
                 Debug.Log(
                     "[LUNA TTS] sentence " + (i + 1) + "/" +
@@ -849,7 +962,8 @@ namespace Game.TTS
                         sentences,
                         i,
                         gen,
-                        ownsBubble
+                        ownsBubble,
+                        hasOwnDisplay
                     );
 
                     yield break;
@@ -878,7 +992,8 @@ namespace Game.TTS
                         sentences,
                         i + 1,
                         gen,
-                        ownsBubble
+                        ownsBubble,
+                        hasOwnDisplay
                     );
 
                     yield break;
@@ -899,14 +1014,16 @@ namespace Game.TTS
             List<string> sentences,
             int startIndex,
             int gen,
-            bool ownsBubble)
+            bool ownsBubble,
+            bool hasOwnDisplay)
         {
             for (int i = startIndex; i < sentences.Count; i++)
             {
                 if (gen != generation)
                     yield break;
 
-                ShowSentence(sentences[i]);
+                if (!hasOwnDisplay)
+                    ShowSentence(sentences[i]);
 
                 float dwell = Mathf.Clamp(
                     CountWords(sentences[i]) * 0.32f + 0.9f,
@@ -949,27 +1066,33 @@ namespace Game.TTS
                     job.Format = cachedFormat;
                     job.FromCache = true;
 
-                    Debug.Log(
-                        "[LUNA TTS] cache hit: \"" + Shorten(text) + "\" " +
-                        "format=" + cachedFormat +
-                        " bytes=" + FileSize(cachedPath) +
-                        " head=" + HeadOfFile(cachedPath) +
-                        " read[" + TTSCache.FingerprintFile(cachedPath) + "]" +
-                        " path=" + cachedPath
-                    );
+                    if (audioDiagnostics)
+                    {
+                        Debug.Log(
+                            "[LUNA TTS] cache hit: \"" + Shorten(text) + "\" " +
+                            "format=" + cachedFormat +
+                            " bytes=" + FileSize(cachedPath) +
+                            " head=" + HeadOfFile(cachedPath) +
+                            " read[" + TTSCache.FingerprintFile(cachedPath) + "]" +
+                            " path=" + cachedPath
+                        );
+                    }
 
                     onDone?.Invoke(job);
                     yield break;
                 }
 
-                Debug.Log(
-                    "[LUNA TTS] cache miss, synthesizing: \"" +
-                    Shorten(text) + "\"" +
-                    (string.IsNullOrEmpty(cache.LastRejectReason)
-                        ? string.Empty
-                        : " (dropped a bad entry: " +
-                          cache.LastRejectReason + ")")
-                );
+                if (audioDiagnostics)
+                {
+                    Debug.Log(
+                        "[LUNA TTS] cache miss, synthesizing: \"" +
+                        Shorten(text) + "\"" +
+                        (string.IsNullOrEmpty(cache.LastRejectReason)
+                            ? string.Empty
+                            : " (dropped a bad entry: " +
+                              cache.LastRejectReason + ")")
+                    );
+                }
             }
 
             TTSResult result = null;
@@ -1129,46 +1252,69 @@ namespace Game.TTS
             Action<TTSResult> onComplete)
         {
             TTSResult outcome = null;
-            bool finished = false;
 
-            try
+            // 失败重试一次：网络抖动 / 超时后立刻重来，
+            // 避免整段旁白因为一次失败就彻底没有声音。
+            for (int attempt = 0; attempt < 2; attempt++)
             {
-                StartCoroutine(
-                    provider.Synthesize(
-                        text,
-                        r =>
-                        {
-                            if (finished)
-                                return;
+                outcome = null;
+                bool finished = false;
+                Coroutine request = null;
 
-                            outcome = r;
-                            finished = true;
-                        }
-                    )
-                );
-            }
-            catch (Exception e)
-            {
-                outcome = TTSResult.Fail(
-                    "The TTS provider threw: " + e.Message
-                );
+                try
+                {
+                    request = StartCoroutine(
+                        provider.Synthesize(
+                            text,
+                            r =>
+                            {
+                                if (finished)
+                                    return;
 
-                finished = true;
-            }
+                                outcome = r;
+                                finished = true;
+                            }
+                        )
+                    );
+                }
+                catch (Exception e)
+                {
+                    outcome = TTSResult.Fail(
+                        "The TTS provider threw: " + e.Message
+                    );
 
-            float deadline =
-                Time.realtimeSinceStartup +
-                Mathf.Max(1f, synthesisTimeoutSeconds);
+                    finished = true;
+                }
 
-            while (!finished && Time.realtimeSinceStartup < deadline)
-                yield return null;
+                float deadline =
+                    Time.realtimeSinceStartup +
+                    Mathf.Max(1f, synthesisTimeoutSeconds);
 
-            if (!finished)
-            {
-                outcome = TTSResult.Fail(
-                    $"Speech synthesis timed out after " +
-                    $"{synthesisTimeoutSeconds:0}s."
-                );
+                while (!finished && Time.realtimeSinceStartup < deadline)
+                    yield return null;
+
+                if (!finished)
+                {
+                    // 关键：超时不能把请求丢在后台继续跑。
+                    // 残留的请求会占用云端的并发配额，后面的句子
+                    // 全部合成失败，听起来就是「读几句之后彻底没声」。
+                    if (request != null)
+                        StopCoroutine(request);
+
+                    outcome = TTSResult.Fail(
+                        $"Speech synthesis timed out after " +
+                        $"{synthesisTimeoutSeconds:0}s."
+                    );
+                }
+
+                if (outcome != null && outcome.Success)
+                {
+                    onComplete?.Invoke(outcome);
+                    yield break;
+                }
+
+                if (attempt == 0)
+                    yield return new WaitForSecondsRealtime(0.6f);
             }
 
             onComplete?.Invoke(
@@ -1460,19 +1606,22 @@ namespace Game.TTS
                 );
             }
 
-            Debug.Log(
-                "[LUNA TTS] play start: \"" + Shorten(job.Text) + "\" " +
-                "source=" + source.name +
-                (fallback ? " playback=" + playback.name + " (2D)" : "") +
-                " route=" + audioRoute +
-                " origin=" + origin +
-                " length=" + clip.length.ToString("0.00") + "s" +
-                " samples=" + clip.samples +
-                " channels=" + clip.channels +
-                " freq=" + clip.frequency +
-                " peak=" + peakText +
-                " rms=" + rmsText
-            );
+            if (audioDiagnostics)
+            {
+                Debug.Log(
+                    "[LUNA TTS] play start: \"" + Shorten(job.Text) + "\" " +
+                    "source=" + source.name +
+                    (fallback ? " playback=" + playback.name + " (2D)" : "") +
+                    " route=" + audioRoute +
+                    " origin=" + origin +
+                    " length=" + clip.length.ToString("0.00") + "s" +
+                    " samples=" + clip.samples +
+                    " channels=" + clip.channels +
+                    " freq=" + clip.frequency +
+                    " peak=" + peakText +
+                    " rms=" + rmsText
+                );
+            }
 
             // 每段朗读只打印一次完整链路：声源参数 + 监听器 + 距离衰减。
             // 它和上面的 clip 统计对照，就能判断问题出在数据还是链路。
@@ -1526,9 +1675,8 @@ namespace Game.TTS
 
             playback.mute = false;
             playback.volume = Mathf.Clamp01(volume);
-            playback.spatialBlend = fallback
-                ? 0f
-                : (audioRoute == AudioRoute.TvPosition ? 1f : 0f);
+            // 统一 2D：语音不绑定空间位置，两块屏共用这一路声音。
+            playback.spatialBlend = 0f;
             playback.clip = clip;
 
             playback.Play();
@@ -1574,11 +1722,14 @@ namespace Game.TTS
 
             if (gen != generation)
             {
-                Debug.Log(
-                    "[LUNA TTS] play aborted (generation changed): \"" +
-                    Shorten(job.Text) + "\" elapsed=" +
-                    elapsed.ToString("0.00") + "s"
-                );
+                if (audioDiagnostics)
+                {
+                    Debug.Log(
+                        "[LUNA TTS] play aborted (generation changed): \"" +
+                        Shorten(job.Text) + "\" elapsed=" +
+                        elapsed.ToString("0.00") + "s"
+                    );
+                }
 
                 // 新的朗读可能已经接管了这个 AudioSource，不能 Stop()，
                 // 否则会把刚响起的新音频掐掉。只清理仍归本段所有的 clip。
@@ -1605,14 +1756,17 @@ namespace Game.TTS
             }
             else
             {
-                Debug.Log(
-                    "[LUNA TTS] play end: \"" + Shorten(job.Text) +
-                    "\" elapsed=" + elapsed.ToString("0.00") + "s" +
-                    " peak=" + peakText +
-                    " gain=" + gainText +
-                    " origin=" + origin +
-                    (fallback ? " playback=2D" : "")
-                );
+                if (audioDiagnostics)
+                {
+                    Debug.Log(
+                        "[LUNA TTS] play end: \"" + Shorten(job.Text) +
+                        "\" elapsed=" + elapsed.ToString("0.00") + "s" +
+                        " peak=" + peakText +
+                        " gain=" + gainText +
+                        " origin=" + origin +
+                        (fallback ? " playback=2D" : "")
+                    );
+                }
             }
 
             playback.Stop();
@@ -2017,7 +2171,8 @@ namespace Game.TTS
         {
             distance = 0f;
 
-            if (source == null || route != AudioRoute.TvPosition)
+            if (source == null || route != AudioRoute.TvPosition ||
+                source.spatialBlend <= 0.01f)
                 return 1f;
 
             if (listener == null)

@@ -1,3 +1,5 @@
+using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -12,7 +14,7 @@ namespace Game.Interaction
     /// 朝向偏了会被 Start 的自检日志报出来，但不会自动改朝向。
     /// </summary>
     [DisallowMultipleComponent]
-    public sealed class WhiteboardSurface : MonoBehaviour
+    public sealed class WhiteboardSurface : MonoBehaviour, ISnapAnchor
     {
         [Header("Stroke Map")]
         [Tooltip("笔迹贴图宽度，2048 足够一块普通白板。")]
@@ -39,6 +41,38 @@ namespace Game.Interaction
         [Tooltip("书写面世界尺寸（米），填 0 表示从 Renderer/Collider 自动取。")]
         [SerializeField] private Vector2 worldSizeOverride;
 
+        [Header("Paper Auto Snap")]
+        [Tooltip("纸靠近板面就自动吸附，不再需要磁铁。")]
+        [SerializeField] private bool autoSnapPapers = true;
+
+        [Tooltip("纸的中心离板面多远以内会被吸附（米）。")]
+        [SerializeField, Min(0.01f)] private float paperSnapDistance = 0.15f;
+
+        [Tooltip("吸附范围在板面四周额外放宽的距离（米）。")]
+        [SerializeField, Min(0f)] private float paperSnapEdgeMargin = 0.08f;
+
+        [Tooltip("吸附动画时长（秒），0 表示瞬间吸附。")]
+        [SerializeField, Min(0f)] private float paperSnapDuration = 0.12f;
+
+        [Tooltip("纸贴到板面后与板面之间留的间隙（米），避免穿模。")]
+        [SerializeField, Min(0f)] private float paperSnapGap = 0.0015f;
+
+        [Tooltip("只吸附挂了 DiaryPage 的纸，避免把笔、擦子也吸上去。")]
+        [SerializeField] private bool requireDiaryPage = true;
+
+        [Tooltip("参与吸附的层。默认全部。")]
+        [SerializeField] private LayerMask paperLayers = ~0;
+
+        private sealed class SnappedPaper
+        {
+            public Grabbable Paper;
+            public Coroutine Routine;
+        }
+
+        private readonly Collider[] snapResults = new Collider[24];
+        private readonly List<SnappedPaper> snappedPapers =
+            new List<SnappedPaper>();
+
         private Renderer surfaceRenderer;
         private Material surfaceMaterial;
         private Material brushMaterial;
@@ -57,6 +91,22 @@ namespace Game.Interaction
         public float WorldHeight { get; private set; }
         public float Thickness => Mathf.Abs(localSize.z * transform.lossyScale.z);
 
+        public bool HasAttached => Attached != null;
+
+        public Grabbable Attached
+        {
+            get
+            {
+                for (int i = snappedPapers.Count - 1; i >= 0; i--)
+                {
+                    if (snappedPapers[i].Paper != null)
+                        return snappedPapers[i].Paper;
+                }
+
+                return null;
+            }
+        }
+
         private void Awake()
         {
             Initialize();
@@ -65,6 +115,16 @@ namespace Game.Interaction
         private void Start()
         {
             LogFacingCheck();
+        }
+
+        private void FixedUpdate()
+        {
+            if (!autoSnapPapers)
+                return;
+
+            // 先清理已经脱离/被外部重置的吸附记录，再找新的纸。
+            ReconcileSnappedPapers();
+            TrySnapNearbyPaper();
         }
 
         /// <summary>
@@ -122,6 +182,11 @@ namespace Game.Interaction
             }
 
             return null;
+        }
+
+        private void OnDisable()
+        {
+            DetachAll();
         }
 
         private void OnDestroy()
@@ -568,6 +633,348 @@ namespace Game.Interaction
         {
             if (RenderTexture.active != previous)
                 Graphics.SetRenderTarget(previous);
+        }
+
+        // ---------------------------------------------------------------
+        // 纸自动吸附：靠近板面就贴上去，不需要磁铁。
+        // ---------------------------------------------------------------
+
+        private void TrySnapNearbyPaper()
+        {
+            if (!EnsureSize())
+                return;
+
+            float halfThickness = Mathf.Max(1e-4f, Thickness) * 0.5f;
+
+            // 板子两面都扫：纸从哪面靠近，就贴到哪一面。
+            // 这样不依赖书写面 +Z 到底是朝房间还是朝墙。
+            Vector3 center = transform.TransformPoint(localCenter);
+
+            Vector3 halfExtents = new Vector3(
+                WorldWidth * 0.5f + paperSnapEdgeMargin,
+                WorldHeight * 0.5f + paperSnapEdgeMargin,
+                paperSnapDistance + halfThickness + 0.01f
+            );
+
+            int count = Physics.OverlapBoxNonAlloc(
+                center,
+                halfExtents,
+                snapResults,
+                transform.rotation,
+                paperLayers,
+                QueryTriggerInteraction.Ignore
+            );
+
+            Grabbable best = null;
+            float bestDistance = float.MaxValue;
+
+            for (int i = 0; i < count; i++)
+            {
+                Collider collider = snapResults[i];
+
+                if (collider == null)
+                    continue;
+
+                Grabbable candidate = collider.GetComponentInParent<Grabbable>();
+
+                if (candidate == null ||
+                    candidate.IsHeld ||
+                    candidate.Body == null ||
+                    candidate.Body.isKinematic)
+                {
+                    continue;
+                }
+
+                if (candidate.SnappedAnchor != null)
+                    continue;
+
+                if (requireDiaryPage &&
+                    collider.GetComponentInParent<DiaryPage>() == null)
+                {
+                    continue;
+                }
+
+                Vector3 point = candidate.Body.position;
+
+                if (!TrySample(point, out SurfaceSample sample))
+                    continue;
+
+                if (sample.planeDistance > paperSnapDistance)
+                    continue;
+
+                if (!sample.inside &&
+                    sample.outsideDistance > paperSnapEdgeMargin)
+                {
+                    continue;
+                }
+
+                float distance =
+                    sample.planeDistance + sample.outsideDistance;
+
+                if (distance < bestDistance)
+                {
+                    bestDistance = distance;
+                    best = candidate;
+                }
+            }
+
+            if (best != null)
+                BeginSnapPaper(best);
+        }
+
+        private void BeginSnapPaper(Grabbable paper)
+        {
+            var entry = new SnappedPaper { Paper = paper };
+
+            snappedPapers.Add(entry);
+            entry.Routine = StartCoroutine(SnapPaperRoutine(entry));
+        }
+
+        private IEnumerator SnapPaperRoutine(SnappedPaper entry)
+        {
+            Grabbable paper = entry.Paper;
+            Rigidbody body = paper != null ? paper.Body : null;
+
+            if (paper == null || body == null)
+            {
+                snappedPapers.Remove(entry);
+                yield break;
+            }
+
+            paper.SnappedAnchor = this;
+            paper.Grabbed += OnSnappedPaperGrabbed;
+
+            body.useGravity = false;
+            body.linearVelocity = Vector3.zero;
+            body.angularVelocity = Vector3.zero;
+            body.isKinematic = true;
+
+            Vector3 fromPosition = body.position;
+            Quaternion fromRotation = body.rotation;
+
+            ComputePaperTarget(
+                body,
+                out Vector3 toPosition,
+                out Quaternion toRotation
+            );
+
+            if (paperSnapDuration > 0.001f)
+            {
+                float t = 0f;
+
+                while (t < 1f)
+                {
+                    if (paper == null ||
+                        paper.SnappedAnchor != this)
+                    {
+                        yield break;
+                    }
+
+                    t += Time.deltaTime / paperSnapDuration;
+
+                    float eased = Mathf.SmoothStep(
+                        0f, 1f, Mathf.Clamp01(t));
+
+                    body.position = Vector3.Lerp(
+                        fromPosition, toPosition, eased);
+
+                    body.rotation = Quaternion.Slerp(
+                        fromRotation, toRotation, eased);
+
+                    yield return null;
+                }
+            }
+
+            if (paper != null && paper.SnappedAnchor == this)
+            {
+                body.position = toPosition;
+                body.rotation = toRotation;
+
+                Debug.Log("[LUNA BOARD] paper snapped: " + paper.name);
+            }
+
+            // 保证 BeginSnapPaper 先拿到 Coroutine 句柄；
+            // 下一帧再把 Routine 置空，表示吸附动画结束。
+            yield return null;
+            entry.Routine = null;
+        }
+
+        /// <summary>
+        /// 外部脚本可能直接把纸挪走、切回动力学，或改掉 SnappedAnchor。
+        /// 每帧核对已记录的纸，发现已经不在白板上的就清掉；
+        /// 否则白板会一直以为那张纸还贴着，后面的纸都吸不上来。
+        /// </summary>
+        private void ReconcileSnappedPapers()
+        {
+            for (int i = snappedPapers.Count - 1; i >= 0; i--)
+            {
+                SnappedPaper entry = snappedPapers[i];
+                Grabbable paper = entry.Paper;
+
+                bool lost =
+                    paper == null ||
+                    paper.Body == null ||
+                    paper.SnappedAnchor != this ||
+                    !paper.Body.isKinematic;
+
+                // 动画期间位置本来就在变化，等动画结束再比距离。
+                // 超过 50cm 视为被外部挪走。
+                if (!lost && entry.Routine == null)
+                {
+                    ComputePaperTarget(
+                        paper.Body,
+                        out Vector3 targetPosition,
+                        out _
+                    );
+
+                    if ((paper.Body.position - targetPosition)
+                        .sqrMagnitude > 0.25f)
+                    {
+                        lost = true;
+                    }
+                }
+
+                if (!lost)
+                    continue;
+
+                Debug.Log(
+                    "[LUNA BOARD] stale snap cleared: " +
+                    (paper != null ? paper.name : "destroyed")
+                );
+
+                RemoveSnappedPaperAt(i, false);
+            }
+        }
+
+        private void RemoveSnappedPaperAt(int index, bool log)
+        {
+            SnappedPaper entry = snappedPapers[index];
+            snappedPapers.RemoveAt(index);
+
+            if (entry.Routine != null)
+            {
+                StopCoroutine(entry.Routine);
+                entry.Routine = null;
+            }
+
+            Grabbable paper = entry.Paper;
+
+            if (paper == null)
+                return;
+
+            paper.Grabbed -= OnSnappedPaperGrabbed;
+
+            if (paper.SnappedAnchor == this)
+            {
+                paper.SnappedAnchor = null;
+
+                // 正在被手抓着的纸由 GripGrabInteractor 管物理，
+                // 这里再开重力会把它从手里拽下去。
+                if (!paper.IsHeld)
+                {
+                    Rigidbody body = paper.Body;
+
+                    if (body != null)
+                    {
+                        body.isKinematic = false;
+                        body.useGravity = paper.UsesGravity;
+                        body.WakeUp();
+                    }
+                }
+            }
+
+            if (log)
+                Debug.Log("[LUNA BOARD] paper detached: " + paper.name);
+        }
+
+        private void ComputePaperTarget(
+            Rigidbody paper,
+            out Vector3 position,
+            out Quaternion rotation)
+        {
+            if (!TrySample(paper.position, out SurfaceSample sample))
+            {
+                position = paper.position;
+                rotation = paper.rotation;
+
+                return;
+            }
+
+            // 以纸当前所在的一侧作为"外面"，
+            // 这样无论书写面 +Z 朝哪边，纸都会贴在玩家能碰到的那一面。
+            float side = Vector3.Dot(
+                paper.position - transform.TransformPoint(localCenter),
+                transform.forward
+            );
+
+            Vector3 outward = side >= 0f
+                ? transform.forward
+                : -transform.forward;
+
+            float halfPaper = PaperHalfDepth(paper);
+
+            // 纸的 -Z 是正面（Diary Canvas 朝向），所以让本地 +Z 指向板内，
+            // 文字朝外；同时把纸的 Y 轴对齐板面 Y 轴，字才是正的。
+            rotation = Quaternion.LookRotation(-outward, transform.up);
+
+            position = sample.closestPoint +
+                       outward * (
+                           Thickness * 0.5f +
+                           halfPaper +
+                           paperSnapGap
+                       );
+        }
+
+        /// <summary>
+        /// 纸沿自身 +Z（贴板后就是板的法线方向）的半厚度。
+        /// 直接读根上的 BoxCollider，不受纸当前朝向影响。
+        /// </summary>
+        private static float PaperHalfDepth(Rigidbody paper)
+        {
+            BoxCollider box = paper.GetComponent<BoxCollider>();
+
+            if (box == null)
+                return 0.004f;
+
+            float scaleZ = Mathf.Abs(paper.transform.lossyScale.z);
+
+            return Mathf.Max(
+                0.002f,
+                Mathf.Abs(box.size.z) * 0.5f * scaleZ
+            );
+        }
+
+        private void OnSnappedPaperGrabbed(Grabbable paper)
+        {
+            Detach(paper);
+        }
+
+        /// <summary>
+        /// 解除指定纸张的吸附，恢复动力学与原有重力。
+        /// 传 null 表示解除本白板上的全部纸张。
+        /// </summary>
+        public void Detach(Grabbable target)
+        {
+            if (target == null)
+            {
+                DetachAll();
+                return;
+            }
+
+            for (int i = snappedPapers.Count - 1; i >= 0; i--)
+            {
+                if (snappedPapers[i].Paper == target)
+                {
+                    RemoveSnappedPaperAt(i, true);
+                    return;
+                }
+            }
+        }
+
+        private void DetachAll()
+        {
+            for (int i = snappedPapers.Count - 1; i >= 0; i--)
+                RemoveSnappedPaperAt(i, true);
         }
     }
 }

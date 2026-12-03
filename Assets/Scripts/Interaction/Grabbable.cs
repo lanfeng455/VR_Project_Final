@@ -48,8 +48,8 @@ namespace Game.Interaction
         /// <summary>当前是否被某只手抓着。</summary>
         public bool IsHeld { get; private set; }
 
-        /// <summary>当前吸附它的磁铁锚点，没有则为 null。</summary>
-        public MagnetAnchor SnappedAnchor { get; set; }
+        /// <summary>当前吸附它的锚点（磁铁 / 白板），没有则为 null。</summary>
+        public ISnapAnchor SnappedAnchor { get; set; }
 
         public event Action<Grabbable> Grabbed;
         public event Action<Grabbable> Released;

@@ -47,13 +47,23 @@
     <Analyzer Include="C:\UnityVersion\6000.3.12f1\Editor\Data\Tools\BuildPipeline\Unity.SourceGenerators\Unity.UIToolkit.SourceGenerator.dll" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="Assets\Editor\StoryDevMenu.cs" />
     <Compile Include="Assets\TutorialInfo\Scripts\Editor\ReadmeEditor.cs" />
+    <Compile Include="Assets\Editor\TurtleSoupStoryEditor.cs" />
     <Compile Include="Assets\Editor\LunaTTSSetup.cs" />
     <Compile Include="Assets\Editor\LunaTVUIBuilder.cs" />
     <Compile Include="Assets\Editor\LunaWhiteboardSetup.cs" />
     <Compile Include="Assets\Editor\LunaTTSCacheSelfTest.cs" />
     <Compile Include="Assets\Editor\FinalProjectVoiceSetup.cs" />
     <Compile Include="Assets\Scripts\Dev\Editor\EchoDevSetup.cs" />
+    <Compile Include="Assets\Editor\ImpactSoundSetup.cs" />
+    <Compile Include="Assets\Editor\MigrateFinalProjectSystems.cs" />
+    <Compile Include="Assets\Editor\SceneStateMachineEditor.cs" />
+    <Compile Include="Assets\Editor\LunaTVLayoutMirror.cs" />
+    <Compile Include="Assets\Editor\PickupHighlightSetup.cs" />
+    <Compile Include="Assets\Editor\StoryStateWindow.cs" />
+    <Compile Include="Assets\Editor\ItemPhysicsTools.cs" />
+    <Compile Include="Assets\Scripts\Dev\Editor\PromptLabelPrefabBuilder.cs" />
     <Compile Include="Assets\Editor\LunaInteractionTestSetup.cs" />
     <Reference Include="UnityEngine">
       <HintPath>C:\UnityVersion\6000.3.12f1\Editor\Data\Managed\UnityEngine\UnityEngine.dll</HintPath>

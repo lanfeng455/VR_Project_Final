@@ -54,6 +54,10 @@ namespace Game.NPC
         private void RegisterTools()
         {
             npc.Tools.Register(new OpenLogTool());
+            npc.Tools.Register(
+                new MarkStoryNodeTool(npc.Personality != null
+                    ? npc.Personality.Story
+                    : null));
 
             if (clueController == null)
                 clueController = GetComponent<SceneClueController>();
@@ -65,6 +69,7 @@ namespace Game.NPC
                 clueController = gameObject.AddComponent<SceneClueController>();
 
             npc.Tools.Register(new RevealClueTool(clueController));
+            npc.Tools.Register(new SetSceneStateTool());
         }
     }
 }

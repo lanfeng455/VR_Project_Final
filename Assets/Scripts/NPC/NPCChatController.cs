@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using Game.Core;
 using Game.LLM;
+using Game.Story;
 using Game.Tools;
 using Game.UI;
 
@@ -101,6 +102,9 @@ namespace Game.NPC
 
             isBusy = true;
 
+            // 清掉上一轮的节点标记，本轮结束时读 LastMarkedNodeId。
+            StoryRuntime.BeginTurn();
+
             try
             {
                 RequestStarted?.Invoke();
@@ -191,6 +195,15 @@ namespace Game.NPC
                     string reply = string.IsNullOrWhiteSpace(result.Content)
                         ? "…"
                         : result.Content;
+
+                    // 精彩提问：在 token 后面追加资产里写好的补充文本。
+                    string extra = personality.Story != null
+                        ? personality.Story.GetExtraReply(
+                            StoryRuntime.LastMarkedNodeId)
+                        : null;
+
+                    if (!string.IsNullOrWhiteSpace(extra))
+                        reply = reply.TrimEnd() + " " + extra.Trim();
 
                     result = LLMResult.Ok(reply, result.StatusCode);
 

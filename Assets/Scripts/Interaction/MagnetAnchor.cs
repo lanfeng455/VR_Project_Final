@@ -11,7 +11,7 @@ namespace Game.Interaction
     /// 这样磁铁本身仍保留一个普通碰撞体供 grip 拾取。
     /// </summary>
     [DisallowMultipleComponent]
-    public sealed class MagnetAnchor : MonoBehaviour
+    public sealed class MagnetAnchor : MonoBehaviour, ISnapAnchor
     {
         [Header("Snap Target")]
         [Tooltip("吸附到的 Transform；留空表示吸附到本物体。")]
@@ -48,7 +48,7 @@ namespace Game.Interaction
         private void OnDisable()
         {
             // 磁铁被关掉 / 删除时把日记放开，避免它永远停在 kinematic。
-            Detach();
+            Detach(null);
         }
 
         private void ResolveZone()
@@ -175,37 +175,44 @@ namespace Game.Interaction
 
         private void OnTargetGrabbed(Grabbable target)
         {
-            Detach();
+            Detach(target);
         }
 
         /// <summary>解除吸附：恢复非 kinematic 与原有重力，日记可以再次被拿走后下落。</summary>
-        public void Detach()
+        public void Detach(Grabbable target)
         {
+            if (target != null && attached != target)
+                return;
+
             if (snapRoutine != null)
             {
                 StopCoroutine(snapRoutine);
                 snapRoutine = null;
             }
 
-            Grabbable target = attached;
+            Grabbable held = attached;
 
-            if (target == null)
+            if (held == null)
                 return;
 
             attached = null;
-            target.Grabbed -= OnTargetGrabbed;
-            target.SnappedAnchor = null;
+            held.Grabbed -= OnTargetGrabbed;
+            held.SnappedAnchor = null;
 
-            Rigidbody body = target.Body;
-
-            if (body != null)
+            // 正在被手抓着的纸由 GripGrabInteractor 管物理。
+            if (!held.IsHeld)
             {
-                body.isKinematic = false;
-                body.useGravity = target.UsesGravity;
-                body.WakeUp();
+                Rigidbody body = held.Body;
+
+                if (body != null)
+                {
+                    body.isKinematic = false;
+                    body.useGravity = held.UsesGravity;
+                    body.WakeUp();
+                }
             }
 
-            Debug.Log("[LUNA MAGNET] detached: " + target.name);
+            Debug.Log("[LUNA MAGNET] detached: " + held.name);
         }
 
         private Transform Target =>

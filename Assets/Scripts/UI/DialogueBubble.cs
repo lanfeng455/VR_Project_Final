@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace Game.UI
 {
@@ -24,6 +25,20 @@ namespace Game.UI
 
         [Header("打字机")]
         [SerializeField] private float charactersPerSecond = 30f;
+
+        [Header("双语字幕")]
+        [Tooltip("中文翻译字号相对英文字号的比例。")]
+        [SerializeField, Range(0.4f, 1f)]
+        private float translationSizeRatio = 0.75f;
+
+#if UNITY_EDITOR
+        [Header("编辑器 Game 视图预览")]
+        [Tooltip(
+            "Game 视图里字幕预览的字号；只影响 PC 的 Game 视图，" +
+            "VR 头显里的世界空间字幕不受影响。"
+        )]
+        [SerializeField] private float previewFontSize = 22f;
+#endif
 
         [Header("TTS")]
         [Tooltip("未接入 TTS 时，打字完成后停留的秒数。")]
@@ -70,6 +85,13 @@ namespace Game.UI
         private bool speechFinished;
         private bool isShowing;
 
+        /// <summary>
+        /// 为 true 时表示气泡里已经有调用方准备好的最终文案
+        /// （例如可讨论物体的双语字幕），TTS 收到 SpeechRequested 后
+        /// 只朗读、不要再用 ShowSticky 覆盖气泡，也不要弹 THINKING。
+        /// </summary>
+        public bool SpeechSourceHasOwnDisplay { get; private set; }
+
         public bool IsShowing => isShowing;
         public bool IsTyping { get; private set; }
 
@@ -114,33 +136,95 @@ namespace Game.UI
         }
 
 #if UNITY_EDITOR
+        private CanvasGroup previewGroup;
+        private TMP_Text previewText;
+
         /// <summary>
-        /// 编辑器里没有合成器：OVROverlayCanvas 只会留下一个 imposter 面片，
-        /// 而字幕本体在层 3（主相机不渲染）。这里无条件关掉 overlay 并把层改回 0，
-        /// 让 Game 视图直接看到真实的字幕 Canvas，和电视屏的处理保持一致。
-        /// 注意：这一步不能再用 isHmdPresent 做条件——接着头显时它会把整块 UI 留在层 3，
-        /// Game 视图就什么都看不到了。
+        /// Game 视图使用独立根 Canvas，避免嵌套 Canvas 改写头显
+        /// World Space Canvas 的 RenderMode。
         /// </summary>
         private void PrepareEditorPreview()
         {
-            var overlay = GetComponent<OVROverlayCanvas>();
+            var go = new GameObject("Dialogue Screen Preview");
 
-            if (overlay != null)
-                overlay.enabled = false;
+            if (persistAcrossScenes)
+                DontDestroyOnLoad(go);
 
-            SetLayerRecursively(gameObject, 0);
+            var canvas = go.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 1000;
+
+            var scaler = go.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
+
+            previewGroup = go.AddComponent<CanvasGroup>();
+            previewGroup.alpha = 0f;
+            previewGroup.interactable = false;
+            previewGroup.blocksRaycasts = false;
+
+            var panel = new GameObject("Panel");
+            panel.transform.SetParent(go.transform, false);
+
+            var panelRect = panel.AddComponent<RectTransform>();
+            panelRect.anchorMin = new Vector2(0.5f, 0f);
+            panelRect.anchorMax = new Vector2(0.5f, 0f);
+            panelRect.pivot = new Vector2(0.5f, 0f);
+            panelRect.anchoredPosition = new Vector2(0f, 60f);
+            panelRect.sizeDelta = new Vector2(1200f, 140f);
+
+            var image = panel.AddComponent<Image>();
+            image.color = new Color(0f, 0f, 0f, 0.72f);
+            image.raycastTarget = false;
+
+            var textGo = new GameObject("Text");
+            textGo.transform.SetParent(panel.transform, false);
+
+            var textRect = textGo.AddComponent<RectTransform>();
+            textRect.anchorMin = Vector2.zero;
+            textRect.anchorMax = Vector2.one;
+            textRect.offsetMin = new Vector2(24f, 12f);
+            textRect.offsetMax = new Vector2(-24f, -12f);
+
+            previewText = textGo.AddComponent<TextMeshProUGUI>();
+            previewText.fontSize = previewFontSize;
+            previewText.alignment = TextAlignmentOptions.Center;
+            previewText.color = Color.white;
+            previewText.text = string.Empty;
+            previewText.raycastTarget = false;
+
+            if (contentText != null && contentText.font != null)
+                previewText.font = contentText.font;
         }
 
-        private static void SetLayerRecursively(
-            GameObject target,
-            int layer)
+        private void SyncScreenSpacePreview()
         {
-            target.layer = layer;
+            if (previewText == null)
+                return;
 
-            foreach (Transform child in target.transform)
-                SetLayerRecursively(child.gameObject, layer);
+            if (contentText != null)
+            {
+                previewText.text = contentText.text;
+                previewText.maxVisibleCharacters =
+                    contentText.maxVisibleCharacters;
+            }
+            else
+            {
+                previewText.text = string.Empty;
+            }
+
+            if (previewGroup != null)
+                previewGroup.alpha =
+                    canvasGroup != null ? canvasGroup.alpha : 0f;
         }
 #endif
+
+        private void Update()
+        {
+#if UNITY_EDITOR
+            SyncScreenSpacePreview();
+#endif
+        }
 
         /// <summary>
         /// 沿着视线（以及视线下方到气泡底边的方向）探测场景实体，
@@ -191,8 +275,10 @@ namespace Game.UI
         /// </summary>
         private void SetupOverlayLayer()
         {
-            if (!OVRManager.isHmdPresent)
-                return;
+            // 先挂覆盖脚本：它不依赖 HMD 状态，
+            // 放在 isHmdPresent 检查之后会因为初始化顺序永远挂不上。
+            if (GetComponent<OverlayNoDepthTest>() == null)
+                gameObject.AddComponent<OverlayNoDepthTest>();
 
             var overlay = GetComponent<OVROverlayCanvas>();
 
@@ -211,6 +297,11 @@ namespace Game.UI
 
         private void OnDestroy()
         {
+#if UNITY_EDITOR
+            if (previewGroup != null)
+                Destroy(previewGroup.gameObject);
+#endif
+
             if (Instance == this)
                 Instance = null;
         }
@@ -344,9 +435,10 @@ namespace Game.UI
             }
 
             Restart();
+            SpeechSourceHasOwnDisplay = false;
 
             routine = StartCoroutine(
-                ShowRoutine(text, true)
+                ShowRoutine(text, text, true, true)
             );
         }
 
@@ -360,9 +452,59 @@ namespace Game.UI
             }
 
             Restart();
+            SpeechSourceHasOwnDisplay = false;
 
             routine = StartCoroutine(
-                ShowRoutine(text, false)
+                ShowRoutine(text, text, false, true)
+            );
+        }
+
+        /// <summary>
+        /// 显示英文 + 中文双语字幕：英文第一行，中文第二行且字号更小。
+        /// TTS 只朗读 speechText；recordInLog 决定是否写入 LUNA LOG。
+        /// SpeechSourceHasOwnDisplay = true 告诉 TTS 不要覆盖这个显示。
+        /// </summary>
+        public void ShowBilingual(
+            string speechText,
+            string translationText,
+            bool recordInLog = false,
+            bool requestSpeech = true)
+        {
+            bool hasSpeech = !string.IsNullOrWhiteSpace(speechText);
+            bool hasTranslation = !string.IsNullOrWhiteSpace(translationText);
+
+            if (!hasSpeech && !hasTranslation)
+            {
+                Hide();
+                return;
+            }
+
+            string display;
+
+            if (hasSpeech && hasTranslation)
+            {
+                int percent = Mathf.RoundToInt(
+                    Mathf.Clamp(translationSizeRatio, 0.4f, 1f) * 100f);
+
+                display = speechText + "\n<size=" + percent + "%>" +
+                          translationText + "</size>";
+            }
+            else
+            {
+                display = hasSpeech ? speechText : translationText;
+            }
+
+            Restart();
+            // 核心：这个气泡里的显示已经是最终版，TTS 只朗读、别覆盖。
+            SpeechSourceHasOwnDisplay = true;
+
+            routine = StartCoroutine(
+                ShowRoutine(
+                    display,
+                    hasSpeech ? speechText : string.Empty,
+                    true,
+                    recordInLog,
+                    requestSpeech)
             );
         }
 
@@ -430,11 +572,19 @@ namespace Game.UI
                 StopCoroutine(routine);
                 routine = null;
             }
+
+            // 打字机被中断时不会走到 IsTyping = false，
+            // 残留的 true 会让等待方（复盘语音队列）一直卡住。
+            IsTyping = false;
+            SpeechSourceHasOwnDisplay = false;
         }
 
         private IEnumerator ShowRoutine(
-            string text,
-            bool useTypewriter)
+            string displayText,
+            string speechText,
+            bool useTypewriter,
+            bool recordInLog,
+            bool requestSpeech = true)
         {
             isShowing = true;
             speechFinished = false;
@@ -442,7 +592,7 @@ namespace Game.UI
 
             if (contentText != null)
             {
-                contentText.text = text;
+                contentText.text = displayText;
                 contentText.maxVisibleCharacters =
                     useTypewriter ? 0 : int.MaxValue;
 
@@ -451,16 +601,26 @@ namespace Game.UI
 
             yield return FadeTo(1f, 0f, fadeDuration);
 
+            // TTS 后台合成与打字机并发：不等打字机结束再 Fire。
+            // LunaTTSController 收到后立刻查缓存/联网，打字机打完时音频通常已经 ready。
+            // hasOwnDisplay（DiscussableObject 双语提示）时 TTS 只朗读、不覆盖气泡内容。
+            // requestSpeech=false 时由调用方自己显式启动 TTS（复盘旁白走这条路，
+            // 避免依赖事件订阅，事件丢失后会整段静音且没有任何报错）。
+            if (requestSpeech && !string.IsNullOrEmpty(speechText))
+                SpeechRequested?.Invoke(speechText);
+
             if (useTypewriter && contentText != null)
                 yield return TypeRoutine();
 
             IsTyping = false;
-            DisplayCompleted?.Invoke(text);
 
-            // 交给 TTS 朗读；若尚未接入 TTS，则按配置停留。
-            SpeechRequested?.Invoke(text);
+            // 可讨论物体提示只显示，不写进 LUNA LOG。
+            if (recordInLog)
+                DisplayCompleted?.Invoke(displayText);
 
-            if (SpeechRequested != null)
+            // SpeechRequested 已经在打字机之前 Fire 过了，
+            // 这里只负责等 TTS 播报完成再隐藏。
+            if (!string.IsNullOrEmpty(speechText) && SpeechRequested != null)
             {
                 float elapsed = 0f;
 

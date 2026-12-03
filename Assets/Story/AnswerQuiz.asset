@@ -1,0 +1,79 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7645ae0b82995824eb3c0bdf84390e89, type: 3}
+  m_Name: AnswerQuiz
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Story.AnswerQuiz
+  title: ANSWERS
+  batches:
+  - title: Batch 1
+    questions:
+    - displayName: "B's profession"
+      unansweredText: "B's profession is ____."
+      solvedText: "B's profession is a writer."
+      expectedAnswer: "writer"
+      judgeHint: "Accept 'writer', 'novelist', 'author', 'a writer', or 'a novelist'."
+    - displayName: "B's killer"
+      unansweredText: "B was killed by ____."
+      solvedText: "B was killed by A."
+      expectedAnswer: "A"
+      judgeHint: "Accept 'A', 'the reader', 'the girl', or 'the girl who burned charcoal'."
+  - title: Batch 2
+    questions:
+    - displayName: "A and the girl"
+      unansweredText: "The relationship between A and the girl who burned charcoal is ____."
+      solvedText: "The relationship between A and the girl who burned charcoal is that they are exactly the same person."
+      expectedAnswer: "the same person"
+      judgeHint: "Accept 'they are exactly the same one', 'they are the same person', 'A is the girl', 'the girl is A', or 'they are identical'."
+    - displayName: "B's service to A"
+      unansweredText: "The service B provided to A was ____."
+      solvedText: "The service B provided to A was psychological counseling."
+      expectedAnswer: "psychological counseling"
+      judgeHint: "Accept 'counseling', 'therapy', 'psychological therapy', or 'psychological counseling'."
+  - title: Batch 3
+    questions:
+    - displayName: "What B wrote about A"
+      unansweredText: "What experiences did B once write about A in the novel? ____"
+      solvedText: "B wrote about A's suicide attempt in the novel."
+      expectedAnswer: "A's suicide attempt"
+      judgeHint: "Accept 'suicide attempt', 'her suicide attempt', 'the girl's suicide attempt', or 'A's attempted suicide'."
+    - displayName: "Public reaction"
+      unansweredText: "After the novel was published, A's personal trauma and scars became ____."
+      solvedText: "After the novel was published, A's personal trauma and scars became a topic of public discussion."
+      expectedAnswer: "a topic of public discussion"
+      judgeHint: "Accept 'public discussion', 'public gossip', 'public talk', 'a public topic', or 'talk of the public'."
+    - displayName: "What B gained"
+      unansweredText: "From A's trauma, B gained ____."
+      solvedText: "From A's trauma, B gained fame and wealth."
+      expectedAnswer: "fame and wealth"
+      judgeHint: "Accept 'fame and fortune', 'fame and money', 'wealth and fame', or 'money and fame'."
+    - displayName: "B's cause of death"
+      unansweredText: "The direct cause of death for B was ____."
+      solvedText: "The direct cause of death for B was carbon monoxide poisoning."
+      expectedAnswer: "carbon monoxide poisoning"
+      judgeHint: "Accept 'CO poisoning', 'carbon monoxide toxicity', or 'carbon monoxide intoxication'."
+  - title: Batch 4
+    questions:
+    - displayName: "How A made carbon monoxide"
+      unansweredText: "To produce carbon monoxide, A used ____."
+      solvedText: "To produce carbon monoxide, A used the charcoal."
+      expectedAnswer: "charcoal"
+      judgeHint: "Accept 'charcoal', 'the charcoal', 'wood charcoal', or 'burning charcoal'."
+    - displayName: "How A sealed the room"
+      unansweredText: "In order to create a secret room, A planned to block the ____."
+      solvedText: "In order to create a secret room, A planned to block the ventilation openings."
+      expectedAnswer: "ventilation openings"
+      judgeHint: "Accept 'vents', 'air vents', 'ventilation shafts', 'ventilation ducts', or 'ventilation openings'."
+    - displayName: "How A stopped B"
+      unansweredText: "In order to create a secret room, A threatened B and prevented him from opening the ____."
+      solvedText: "In order to create a secret room, A threatened B and prevented him from opening the doors and windows."
+      expectedAnswer: "doors and windows"
+      judgeHint: "Accept 'windows and doors', 'doors/windows', 'the doors and windows', or 'doors and windows'."

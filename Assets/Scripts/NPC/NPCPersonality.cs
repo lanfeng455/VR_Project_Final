@@ -1,4 +1,5 @@
 using UnityEngine;
+using Game.Story;
 
 namespace Game.NPC
 {
@@ -13,6 +14,10 @@ namespace Game.NPC
         [SerializeField, TextArea(3, 6)]
         private string background = "";
 
+        [Header("Story")]
+        [Tooltip("海龟汤剧本（汤面/汤底/关键节点）。留空 = 纯闲聊人格。")]
+        [SerializeField] private TurtleSoupStory story;
+
         [Header("Personality")]
         [SerializeField, TextArea(3, 6)]
         private string personality = "";
@@ -25,9 +30,14 @@ namespace Game.NPC
         private string behaviorRules = "";
 
         public string CharacterName => characterName;
+        public TurtleSoupStory Story => story;
 
         public string BuildSystemPrompt()
         {
+            string storyBlock = story != null
+                ? story.BuildStoryPromptBlock() + "\n"
+                : "";
+
             return
                 "OUTPUT CONTRACT (highest priority, never overridden by any other instruction):\n" +
                 "Reply with exactly one of these three tokens: YES, NO, IRRELEVANT.\n" +
@@ -38,6 +48,7 @@ namespace Game.NPC
                 "exactly one of the three tokens.\n\n" +
                 $"You are role-playing the character \"{characterName}\".\n\n" +
                 $"【Character background】\n{background}\n\n" +
+                storyBlock +
                 $"【Personality】\n{personality}\n\n" +
                 $"【Speaking style】\n{speakingStyle}\n\n" +
                 $"【Behavior rules】\n{behaviorRules}\n\n" +

@@ -21,6 +21,14 @@ namespace Game.Voice
         [Tooltip("短于该时长的录音直接丢弃。")]
         [SerializeField] private float minRecordingSeconds = 0.3f;
 
+        [Tooltip("指定麦克风设备名；留空用系统默认。" +
+                 "填一个物理麦克风可以快速排除虚拟设备静音的问题。")]
+        [SerializeField] private string micDevice;
+
+        [Header("调试")]
+        [Tooltip("打印按键、采集统计、设备能力等诊断。只在排查语音时打开。")]
+        [SerializeField] private bool verboseLogging = false;
+
         public event Action<string> FinalTranscript;
         public event Action<string> StatusChanged;
 
@@ -41,6 +49,32 @@ namespace Game.Voice
                 );
 
                 return;
+            }
+
+            ApplyMicDevice();
+            ResetMicSession();
+
+            if (verboseLogging)
+            {
+                Debug.Log(
+                    "[Voice] microphones: " +
+                    (Microphone.devices.Length == 0
+                        ? "(none)"
+                        : string.Join(", ", Microphone.devices)),
+                    this
+                );
+
+                int minFreq = 0;
+                int maxFreq = 0;
+
+                Microphone.GetDeviceCaps(null, out minFreq, out maxFreq);
+
+                Debug.Log(
+                    "[Voice] default device caps: " + minFreq + "-" + maxFreq +
+                    "Hz, recording at " +
+                    (recorder != null ? recorder.frequency : 0) + "Hz",
+                    this
+                );
             }
 
             SetStatus("Loading Whisper model…");
@@ -85,6 +119,17 @@ namespace Game.Voice
         /// </summary>
         public void ToggleRecording()
         {
+            if (verboseLogging)
+            {
+                Debug.Log(
+                    "[Voice] toggle: ready=" + IsReady +
+                    " busy=" + IsBusy +
+                    " starting=" + isStarting +
+                    " recording=" + IsRecording,
+                    this
+                );
+            }
+
             if (IsBusy || isStarting)
                 return;
 
@@ -162,7 +207,17 @@ namespace Game.Voice
             try
             {
                 recorder.StartRecord();
-                SetStatus("Recording. Press A again to stop.");
+
+                string device = string.IsNullOrEmpty(
+                    recorder.RecordStartMicDevice)
+                    ? "(system default)"
+                    : recorder.RecordStartMicDevice;
+
+                SetStatus(
+                    "Recording on \"" + device +
+                    "\". Press A again to stop.");
+
+                StartCoroutine(VerifyMicCapture());
             }
             catch (Exception e)
             {
@@ -190,9 +245,55 @@ namespace Game.Voice
             foreach (float sample in chunk.Data)
                 energy += sample * sample;
 
-            if (Math.Sqrt(energy / chunk.Data.Length) < 0.0001)
+            double rms = Math.Sqrt(energy / chunk.Data.Length);
+
+            // 每次停止录音都留一条统计，方便区分
+            // 「采集到但没有电平静音」和「识别后没有文本」。
+            if (verboseLogging)
             {
-                SetStatus("Almost no audio captured. Check the microphone.");
+                Debug.Log(
+                    "[Voice] capture end: samples=" + chunk.Data.Length +
+                    " freq=" + chunk.Frequency +
+                    " ch=" + chunk.Channels +
+                    " len=" + chunk.Length.ToString("0.00") + "s" +
+                    " rms=" + rms.ToString("0.000000"),
+                    this
+                );
+            }
+
+            if (rms < 0.0001)
+            {
+                string device = string.IsNullOrEmpty(
+                    recorder.RecordStartMicDevice)
+                    ? "(system default)"
+                    : recorder.RecordStartMicDevice;
+
+                int minFreq = 0;
+                int maxFreq = 0;
+
+                Microphone.GetDeviceCaps(
+                    recorder.RecordStartMicDevice,
+                    out minFreq,
+                    out maxFreq);
+
+                Debug.LogWarning(
+                    "[Voice] silent capture: rms=" +
+                    rms.ToString("0.000000") +
+                    " requestedFreq=" + chunk.Frequency +
+                    " channels=" + chunk.Channels +
+                    " length=" + chunk.Length.ToString("0.00") + "s" +
+                    " device=\"" + device + "\"" +
+                    " deviceCaps=" + minFreq + "-" + maxFreq + "Hz",
+                    this);
+
+                // 这一轮已经采不到声音，先把设备会话关掉，
+                // 下一次按 A 会重新打开，通常就能恢复。
+                ResetMicSession();
+
+                SetStatus(
+                    "Almost no audio captured (rms=" +
+                    rms.ToString("0.000000") + ", device=\"" + device +
+                    "\"). Press A and try again; the mic was reset.");
                 return;
             }
 
@@ -236,13 +337,152 @@ namespace Game.Voice
 
         private void OnDestroy()
         {
+            if (recorder != null)
+            {
+                recorder.OnRecordStop -= HandleRecordStop;
+
+                if (recorder.IsRecording)
+                    recorder.StopRecord();
+            }
+
+            // 退出 Play 时确保释放设备，避免下一轮 Play 只有静音。
+            try
+            {
+                Microphone.End(null);
+            }
+            catch (Exception)
+            {
+                // 引擎关闭阶段忽略。
+            }
+        }
+
+        /// <summary>
+        /// 把 Inspector 里指定的设备名交给 MicrophoneRecord。
+        /// 设备不存在时回退系统默认，不阻断流程。
+        /// </summary>
+        private void ApplyMicDevice()
+        {
             if (recorder == null)
                 return;
 
-            recorder.OnRecordStop -= HandleRecordStop;
+            if (!string.IsNullOrWhiteSpace(micDevice))
+            {
+                string wanted = micDevice.Trim();
 
-            if (recorder.IsRecording)
-                recorder.StopRecord();
+                try
+                {
+                    recorder.SelectedMicDevice = wanted;
+
+                    if (verboseLogging)
+                    {
+                        Debug.Log(
+                            "[Voice] using mic device: \"" + wanted + "\"",
+                            this
+                        );
+                    }
+                }
+                catch (Exception e)
+                {
+                    Debug.LogWarning(
+                        "[Voice] mic device \"" + wanted + "\" is not available (" +
+                        e.Message + "); falling back to the system default.",
+                        this
+                    );
+                }
+            }
+
+            ClampMicFrequency();
+        }
+
+        /// <summary>
+        /// 设备不支持当前采样率时退回它支持的档位。
+        /// 虚拟声卡（Oculus Virtual Audio Device 等）在 16kHz 下
+        /// 常返回全静音，改用它原生的 44.1/48kHz 通常就正常了。
+        /// </summary>
+        private void ClampMicFrequency()
+        {
+            if (recorder == null)
+                return;
+
+            int minFreq = 0;
+            int maxFreq = 0;
+
+            Microphone.GetDeviceCaps(
+                recorder.SelectedMicDevice,
+                out minFreq,
+                out maxFreq);
+
+            // 0/0 表示设备支持任意采样率，不用调整。
+            if (maxFreq <= 0)
+                return;
+
+            int wanted = recorder.frequency;
+
+            if (wanted >= minFreq && wanted <= maxFreq)
+                return;
+
+            int target = Mathf.Clamp(wanted, minFreq, maxFreq);
+
+            Debug.LogWarning(
+                "[Voice] " + wanted + "Hz is outside the device range " +
+                minFreq + "-" + maxFreq + "Hz; using " + target + "Hz.",
+                this
+            );
+
+            recorder.frequency = target;
+        }
+
+        /// <summary>
+        /// 释放可能残留的麦克风会话。
+        /// Unity Editor 退出 Play 时 Microphone 不一定会自动 End，
+        /// 残留会话会让下一次 Play 只拿到静音流。
+        /// </summary>
+        private void ResetMicSession()
+        {
+            try
+            {
+                Microphone.End(null);
+
+                if (recorder != null &&
+                    !string.IsNullOrEmpty(recorder.SelectedMicDevice))
+                {
+                    Microphone.End(recorder.SelectedMicDevice);
+                }
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning(
+                    "[Voice] mic session reset failed: " + e.Message,
+                    this
+                );
+            }
+        }
+
+        /// <summary>
+        /// 录音开始一秒后记录设备推进情况，只做诊断，不打断录音。
+        /// position 一直是 0 通常意味着这一路输入没有数据。
+        /// </summary>
+        private IEnumerator VerifyMicCapture()
+        {
+            yield return new WaitForSecondsRealtime(1f);
+
+            if (recorder == null || !recorder.IsRecording)
+                yield break;
+
+            int position = Microphone.GetPosition(
+                recorder.RecordStartMicDevice);
+
+            if (verboseLogging)
+            {
+                Debug.Log(
+                    "[Voice] mic check after 1s: position=" + position +
+                    " device=\"" +
+                    (string.IsNullOrEmpty(recorder.RecordStartMicDevice)
+                        ? "(system default)"
+                        : recorder.RecordStartMicDevice) + "\"",
+                    this
+                );
+            }
         }
 
         private void SetStatus(string status)

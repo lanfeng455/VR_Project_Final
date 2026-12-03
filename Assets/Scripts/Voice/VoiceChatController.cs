@@ -40,6 +40,37 @@ namespace Game.Voice
 
         private bool wasRecording;
 
+        [Header("问答开关")]
+        [Tooltip("关闭后语音识别照常（KeywordGate 等仍能收到转写），" +
+                 "但不再把内容发给 LLM，也就不会出现 THINKING。" +
+                 "新手教程期间应关闭。")]
+        [SerializeField] private bool chatEnabled = true;
+
+        /// <summary>是否把玩家输入发给 LLM。教程期间关闭。</summary>
+        public bool ChatEnabled => chatEnabled;
+
+        /// <summary>最近一次实际送入 LLM 的玩家文本。</summary>
+        public string LastAcceptedText { get; private set; }
+
+        /// <summary>最近一次已完成 LLM 请求的玩家文本。</summary>
+        public string LastCompletedText { get; private set; }
+
+        /// <summary>最近一次已完成的 LLM 请求是否成功。</summary>
+        public bool LastCompletionSucceeded { get; private set; }
+
+        /// <summary>开关"转写 → LLM 问答"链路，不影响录音识别本身。</summary>
+        public void SetChatEnabled(bool value)
+        {
+            if (value && !chatEnabled)
+            {
+                LastAcceptedText = null;
+                LastCompletedText = null;
+                LastCompletionSucceeded = false;
+            }
+
+            chatEnabled = value;
+        }
+
         private void OnEnable()
         {
             if (voice == null)
@@ -106,6 +137,9 @@ namespace Game.Voice
         /// </summary>
         public void SendText(string text)
         {
+            if (!chatEnabled)
+                return;
+
             if (npc == null)
             {
                 Debug.LogError(
@@ -128,6 +162,9 @@ namespace Game.Voice
                 return;
             }
 
+            LastAcceptedText = text;
+            LastCompletedText = null;
+            LastCompletionSucceeded = false;
             StartCoroutine(SendRoutine(text));
         }
 
@@ -142,12 +179,17 @@ namespace Game.Voice
 
             if (result == null)
             {
+                LastCompletedText = text;
+                LastCompletionSucceeded = false;
                 Debug.LogError(
                     "VoiceChatController: the NPC returned no result."
                 );
 
                 yield break;
             }
+
+            LastCompletedText = text;
+            LastCompletionSucceeded = result.Success;
 
             if (result.Success)
             {

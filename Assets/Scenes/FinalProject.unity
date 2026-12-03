@@ -2522,7 +2522,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!64 &345519235
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -2720,6 +2720,10 @@ PrefabInstance:
     - target: {fileID: 4420580494332750365, guid: dfeb6adb2607e814e87e9fe28c3daefc, type: 3}
       propertyPath: m_Name
       value: "Diary Page \u5C0F\u8BF4\u5BB6\u7684\u65E5\u8BB0 4\u670823"
+      objectReference: {fileID: 0}
+    - target: {fileID: 4420580494332750365, guid: dfeb6adb2607e814e87e9fe28c3daefc, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 6116974510891809068, guid: dfeb6adb2607e814e87e9fe28c3daefc, type: 3}
       propertyPath: m_text
@@ -3857,7 +3861,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!114 &428485362
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5186,7 +5190,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!114 &563674381
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5210,7 +5214,7 @@ MonoBehaviour:
   volume: 1
   tvMinDistance: 4
   tvMaxDistance: 25
-  audioDiagnostics: 1
+  audioDiagnostics: 0
   minAudibleGain: 0.3
   autoFallbackToQuiet3D: 1
   synthesisTimeoutSeconds: 12
@@ -7240,6 +7244,10 @@ PrefabInstance:
     - target: {fileID: 6186913916906159169, guid: f181329f7a213714fab87527774dc79c, type: 3}
       propertyPath: m_Layer
       value: 7
+      objectReference: {fileID: 0}
+    - target: {fileID: 6186913916906159169, guid: f181329f7a213714fab87527774dc79c, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 7515380527247858703, guid: f181329f7a213714fab87527774dc79c, type: 3}
       propertyPath: m_LocalPosition.x
@@ -11781,6 +11789,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: SM_RecordPlayer_28
       objectReference: {fileID: 0}
+    - target: {fileID: 1030974858, guid: abc00000000013679933240188856961, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 1030974859, guid: abc00000000013679933240188856961, type: 3}
       propertyPath: m_RootOrder
       value: 337
@@ -11824,10 +11836,6 @@ PrefabInstance:
     - target: {fileID: 1030974859, guid: abc00000000013679933240188856961, type: 3}
       propertyPath: m_LocalRotation.z
       value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: 1030974858, guid: abc00000000013679933240188856961, type: 3}
-      propertyPath: m_IsActive
-      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -16429,6 +16437,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: SM_Laptop_4
       objectReference: {fileID: 0}
+    - target: {fileID: 1030976222, guid: abc00000000000993649416009555861, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 1030976223, guid: abc00000000000993649416009555861, type: 3}
       propertyPath: m_RootOrder
       value: 269
@@ -16472,10 +16484,6 @@ PrefabInstance:
     - target: {fileID: 1030976223, guid: abc00000000000993649416009555861, type: 3}
       propertyPath: m_LocalRotation.z
       value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: 1030976222, guid: abc00000000000993649416009555861, type: 3}
-      propertyPath: m_IsActive
-      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -19645,6 +19653,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: SM_DeskSpeakers_46
       objectReference: {fileID: 0}
+    - target: {fileID: 1030977115, guid: abc00000000007875315812383564972, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 1030977116, guid: abc00000000007875315812383564972, type: 3}
       propertyPath: m_RootOrder
       value: 221
@@ -19689,10 +19701,6 @@ PrefabInstance:
       propertyPath: m_LocalRotation.z
       value: -0
       objectReference: {fileID: 0}
-    - target: {fileID: 1030977115, guid: abc00000000007875315812383564972, type: 3}
-      propertyPath: m_IsActive
-      value: 0
-      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -19714,6 +19722,10 @@ PrefabInstance:
     - target: {fileID: 1030977115, guid: abc00000000007875315812383564972, type: 3}
       propertyPath: m_Name
       value: SM_DeskSpeakers2
+      objectReference: {fileID: 0}
+    - target: {fileID: 1030977115, guid: abc00000000007875315812383564972, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 1030977116, guid: abc00000000007875315812383564972, type: 3}
       propertyPath: m_RootOrder
@@ -19758,10 +19770,6 @@ PrefabInstance:
     - target: {fileID: 1030977116, guid: abc00000000007875315812383564972, type: 3}
       propertyPath: m_LocalRotation.z
       value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: 1030977115, guid: abc00000000007875315812383564972, type: 3}
-      propertyPath: m_IsActive
-      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -21079,6 +21087,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: SM_DirtyPlate_14
       objectReference: {fileID: 0}
+    - target: {fileID: 1030977496, guid: abc00000000003795198056135021557, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 1030977497, guid: abc00000000003795198056135021557, type: 3}
       propertyPath: m_RootOrder
       value: 200
@@ -21122,10 +21134,6 @@ PrefabInstance:
     - target: {fileID: 1030977497, guid: abc00000000003795198056135021557, type: 3}
       propertyPath: m_LocalRotation.z
       value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: 1030977496, guid: abc00000000003795198056135021557, type: 3}
-      propertyPath: m_IsActive
-      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -21743,6 +21751,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: SM_PostitNote_Stack_36
       objectReference: {fileID: 0}
+    - target: {fileID: 1030977696, guid: abc00000000007337570052809867625, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 1030977697, guid: abc00000000007337570052809867625, type: 3}
       propertyPath: m_RootOrder
       value: 190
@@ -21786,10 +21798,6 @@ PrefabInstance:
     - target: {fileID: 1030977697, guid: abc00000000007337570052809867625, type: 3}
       propertyPath: m_LocalRotation.z
       value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: 1030977696, guid: abc00000000007337570052809867625, type: 3}
-      propertyPath: m_IsActive
-      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -22291,6 +22299,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: SM_Can_23
       objectReference: {fileID: 0}
+    - target: {fileID: 1030977856, guid: abc00000000006731805717142949563, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 1030977857, guid: abc00000000006731805717142949563, type: 3}
       propertyPath: m_RootOrder
       value: 182
@@ -22335,10 +22347,6 @@ PrefabInstance:
       propertyPath: m_LocalRotation.z
       value: -0.010358997
       objectReference: {fileID: 0}
-    - target: {fileID: 1030977856, guid: abc00000000006731805717142949563, type: 3}
-      propertyPath: m_IsActive
-      value: 0
-      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -22360,6 +22368,10 @@ PrefabInstance:
     - target: {fileID: 1030977476, guid: abc00000000015806213783385490925, type: 3}
       propertyPath: m_Name
       value: SM_Can_6
+      objectReference: {fileID: 0}
+    - target: {fileID: 1030977476, guid: abc00000000015806213783385490925, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 1030977477, guid: abc00000000015806213783385490925, type: 3}
       propertyPath: m_RootOrder
@@ -22405,10 +22417,6 @@ PrefabInstance:
       propertyPath: m_LocalRotation.z
       value: -0
       objectReference: {fileID: 0}
-    - target: {fileID: 1030977476, guid: abc00000000015806213783385490925, type: 3}
-      propertyPath: m_IsActive
-      value: 0
-      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -22430,6 +22438,10 @@ PrefabInstance:
     - target: {fileID: 1030977456, guid: abc00000000011579527705335083184, type: 3}
       propertyPath: m_Name
       value: SM_Can_7
+      objectReference: {fileID: 0}
+    - target: {fileID: 1030977456, guid: abc00000000011579527705335083184, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 1030977457, guid: abc00000000011579527705335083184, type: 3}
       propertyPath: m_RootOrder
@@ -22474,10 +22486,6 @@ PrefabInstance:
     - target: {fileID: 1030977457, guid: abc00000000011579527705335083184, type: 3}
       propertyPath: m_LocalRotation.z
       value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: 1030977456, guid: abc00000000011579527705335083184, type: 3}
-      propertyPath: m_IsActive
-      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -24897,6 +24905,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: SM_PostItNote10
       objectReference: {fileID: 0}
+    - target: {fileID: 1030977676, guid: abc00000000007946886126184937963, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 1030977677, guid: abc00000000007946886126184937963, type: 3}
       propertyPath: m_RootOrder
       value: 142
@@ -24941,10 +24953,6 @@ PrefabInstance:
       propertyPath: m_LocalRotation.z
       value: -0.0075110034
       objectReference: {fileID: 0}
-    - target: {fileID: 1030977676, guid: abc00000000007946886126184937963, type: 3}
-      propertyPath: m_IsActive
-      value: 0
-      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -24966,6 +24974,10 @@ PrefabInstance:
     - target: {fileID: 1030978642, guid: abc00000000002501635529802204564, type: 3}
       propertyPath: m_Name
       value: SM_PostItNote11
+      objectReference: {fileID: 0}
+    - target: {fileID: 1030978642, guid: abc00000000002501635529802204564, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 1030978643, guid: abc00000000002501635529802204564, type: 3}
       propertyPath: m_RootOrder
@@ -25011,10 +25023,6 @@ PrefabInstance:
       propertyPath: m_LocalRotation.z
       value: -0.013203008
       objectReference: {fileID: 0}
-    - target: {fileID: 1030978642, guid: abc00000000002501635529802204564, type: 3}
-      propertyPath: m_IsActive
-      value: 0
-      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -25036,6 +25044,10 @@ PrefabInstance:
     - target: {fileID: 1030978702, guid: abc00000000000803817388589950626, type: 3}
       propertyPath: m_Name
       value: SM_PostItNote12
+      objectReference: {fileID: 0}
+    - target: {fileID: 1030978702, guid: abc00000000000803817388589950626, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 1030978703, guid: abc00000000000803817388589950626, type: 3}
       propertyPath: m_RootOrder
@@ -25080,10 +25092,6 @@ PrefabInstance:
     - target: {fileID: 1030978703, guid: abc00000000000803817388589950626, type: 3}
       propertyPath: m_LocalRotation.z
       value: -0.0075110034
-      objectReference: {fileID: 0}
-    - target: {fileID: 1030978702, guid: abc00000000000803817388589950626, type: 3}
-      propertyPath: m_IsActive
-      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -37553,6 +37561,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: SM_Can_8
       objectReference: {fileID: 0}
+    - target: {fileID: 1030977456, guid: abc00000000011579527705335083184, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 1030977457, guid: abc00000000011579527705335083184, type: 3}
       propertyPath: m_RootOrder
       value: 43
@@ -37596,10 +37608,6 @@ PrefabInstance:
     - target: {fileID: 1030977457, guid: abc00000000011579527705335083184, type: 3}
       propertyPath: m_LocalRotation.z
       value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: 1030977456, guid: abc00000000011579527705335083184, type: 3}
-      propertyPath: m_IsActive
-      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -41729,7 +41737,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!114 &1110309590
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -42190,7 +42198,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &1180568279
 Transform:
   m_ObjectHideFlags: 0
@@ -44208,6 +44216,10 @@ PrefabInstance:
       propertyPath: m_Layer
       value: 3
       objectReference: {fileID: 0}
+    - target: {fileID: 3785291661954418085, guid: 679e8790778b75541956f5d9acc78ac6, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 4707944707923405319, guid: 679e8790778b75541956f5d9acc78ac6, type: 3}
       propertyPath: m_Pivot.x
       value: 0.5
@@ -44816,6 +44828,15 @@ MonoBehaviour:
   flipVertical: 0
   flipHorizontal: 0
   worldSizeOverride: {x: 0, y: 0}
+  autoSnapPapers: 1
+  paperSnapDistance: 0.15
+  paperSnapEdgeMargin: 0.08
+  paperSnapDuration: 0.12
+  paperSnapGap: 0.0015
+  requireDiaryPage: 1
+  paperLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
 --- !u!23 &1373621081
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -45723,7 +45744,7 @@ Transform:
   m_GameObject: {fileID: 1457677724}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -3.23, y: 5.79, z: 9.34}
+  m_LocalPosition: {x: -3.23, y: 9.18, z: 9.34}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -45744,8 +45765,19 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Game.Player.JoystickLocomotion
   head: {fileID: 0}
-  moveSpeed: 2
-  deadZone: 0.15
+  snapAngle: 30
+  turnDeadZone: 0.6
+  maxDistance: 5
+  chargeSeconds: 1.2
+  minCharge: 0.08
+  moveDeadZone: 0.2
+  bodyRadius: 0.25
+  obstacleMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  indicatorColor: {r: 0.35, g: 0.85, b: 1, a: 0.85}
+  groundHeight: 0.03
+  barWidth: 0.07
 --- !u!114 &1457677727
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -47737,7 +47769,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!114 &1658143411
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -47758,6 +47790,7 @@ MonoBehaviour:
   recordingHint: "\u25CF Listening\u2026  Press A to stop."
   enableDebugTextKey: 1
   debugText: Hello! Introduce yourself in one sentence.
+  chatEnabled: 1
 --- !u!114 &1658143412
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -47803,6 +47836,8 @@ MonoBehaviour:
   recorder: {fileID: 1658143415}
   language: en
   minRecordingSeconds: 0.3
+  micDevice: 
+  verboseLogging: 0
 --- !u!114 &1658143415
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -48220,7 +48255,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!136 &1685514491
 CapsuleCollider:
   m_ObjectHideFlags: 0
@@ -50601,6 +50636,7 @@ MonoBehaviour:
   rayOrigin: {fileID: 1018987381}
   secondRayOrigin: {fileID: 0}
   targetCanvas: {fileID: 2006094400}
+  extraCanvases: []
   eventCamera: {fileID: 0}
   maxDistance: 5
   lineWidth: 0.005
@@ -50810,6 +50846,10 @@ PrefabInstance:
     - target: {fileID: 4420580494332750365, guid: dfeb6adb2607e814e87e9fe28c3daefc, type: 3}
       propertyPath: m_Name
       value: "Diary Page \u5C0F\u8BF4\u5BB6\u7684\u65E5\u8BB0 4\u670827"
+      objectReference: {fileID: 0}
+    - target: {fileID: 4420580494332750365, guid: dfeb6adb2607e814e87e9fe28c3daefc, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 6116974510891809068, guid: dfeb6adb2607e814e87e9fe28c3daefc, type: 3}
       propertyPath: m_text
@@ -51627,6 +51667,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: "Diary Page \u5C0F\u8BF4\u5BB6\u7684\u65E5\u8BB0 4\u670825"
       objectReference: {fileID: 0}
+    - target: {fileID: 4420580494332750365, guid: dfeb6adb2607e814e87e9fe28c3daefc, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 6116974510891809068, guid: dfeb6adb2607e814e87e9fe28c3daefc, type: 3}
       propertyPath: m_text
       value: "Novelist's Diary \u2014 April 25"
@@ -52269,6 +52313,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Game.UI.TVScreenUI
   homeRoot: {fileID: 1302524343}
   logRoot: {fileID: 1550397946}
+  answerRoot: {fileID: 0}
   homeMoon: {fileID: 588306304}
   logMoon: {fileID: 109334221}
   logText: {fileID: 456638671}
@@ -52276,6 +52321,10 @@ MonoBehaviour:
   questionLabel: 'Question: '
   keyQuestionLabel: 'Key Question: '
   answerLabel: 'Answer: '
+  unlockMachineId: apartment
+  unlockStateId: stage_4
+  answerNavButton: {fileID: 0}
+  answerController: {fileID: 0}
   textColor: {r: 0.95, g: 0.95, b: 0.95, a: 1}
   dimColor: {r: 0.86, g: 0.86, b: 0.86, a: 1}
   keyQuestionColor: {r: 0.78, g: 0.35, b: 0.32, a: 1}
@@ -52296,6 +52345,7 @@ MonoBehaviour:
   fingerTip: {fileID: 1018987381}
   secondFingerTip: {fileID: 1667228049}
   targetCanvas: {fileID: 2006094400}
+  extraCanvases: []
   eventCamera: {fileID: 1879835354}
   pressDistance: 0.04
   releaseDistance: 0.09
@@ -53937,6 +53987,10 @@ PrefabInstance:
     - target: {fileID: 4420580494332750365, guid: dfeb6adb2607e814e87e9fe28c3daefc, type: 3}
       propertyPath: m_Name
       value: Diary Page
+      objectReference: {fileID: 0}
+    - target: {fileID: 4420580494332750365, guid: dfeb6adb2607e814e87e9fe28c3daefc, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -56556,7 +56610,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &8100000000000000115
 Transform:
   m_ObjectHideFlags: 0

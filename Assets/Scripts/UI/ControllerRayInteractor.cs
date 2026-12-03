@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Game.Interaction;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -58,14 +59,25 @@ namespace Game.UI
         private LineRenderer[] lines;
         private bool[] pressedLast;
         private GameObject[] hovered;
+        private DiscussableObject[] discussableHovered;
+        private DiscussableObjectManager discussableManager;
         private Material lineMaterial;
+
+        /// <summary>射线 hover 时的颜色，可讨论物体描边与 B 提示复用。</summary>
+        public Color HoverColor => hoverColor;
 
         private void Awake()
         {
+            EnsureEventSystem();
+
             origins = new[] { rayOrigin, secondRayOrigin };
             lines = new LineRenderer[origins.Length];
             pressedLast = new bool[origins.Length];
             hovered = new GameObject[origins.Length];
+            discussableHovered = new DiscussableObject[origins.Length];
+
+            // 管理器现在是场景里独立的常驻对象，这里只拿引用。
+            discussableManager = FindFirstObjectByType<DiscussableObjectManager>();
 
             CreateMaterial();
 
@@ -76,8 +88,30 @@ namespace Game.UI
             }
         }
 
+        /// <summary>
+        /// 射线点击依赖 EventSystem.current 来派发 UGUI 事件。
+        /// 场景里没有 EventSystem 时射线能画出来但点不动，
+        /// 这里兜底创建一个（不需要 InputModule，点击是手动派发的）。
+        /// </summary>
+        private static void EnsureEventSystem()
+        {
+            if (EventSystem.current != null)
+                return;
+
+            var go = new GameObject("EventSystem");
+            go.AddComponent<EventSystem>();
+
+            Debug.Log("[LUNA UI] created EventSystem for ray clicks.");
+        }
+
         private void OnDestroy()
         {
+            if (discussableHovered != null)
+            {
+                for (int i = 0; i < discussableHovered.Length; i++)
+                    SetDiscussableHover(i, null);
+            }
+
             for (int i = 0; i < lines.Length; i++)
             {
                 if (lines[i] != null)
@@ -95,13 +129,7 @@ namespace Game.UI
 
             RefreshCanvases();
 
-            if (canvases.Count == 0)
-            {
-                ClearHover();
-                HideAll();
-                return;
-            }
-
+            // 没有 Canvas 时射线仍然要工作：可讨论物体走物理射线。
             for (int i = 0; i < origins.Length; i++)
             {
                 if (lines[i] != null)
@@ -140,6 +168,7 @@ namespace Game.UI
                 line.enabled = false;
                 pressedLast[index] = false;
                 SetHover(index, null);
+                SetDiscussableHover(index, null);
                 return;
             }
 
@@ -149,6 +178,7 @@ namespace Game.UI
             Vector3 hitPoint = ray.GetPoint(maxDistance);
             float nearest = float.MaxValue;
             GameObject hover = null;
+            DiscussableObject discussable = null;
 
             for (int i = 0; i < canvases.Count; i++)
             {
@@ -186,12 +216,43 @@ namespace Game.UI
                 hover = FindUI(canvas, point);
             }
 
+            // 教程期间不把 Discussable 当成可瞄准目标，
+            // 避免射线变色、描边和 B/Y 提示提前出现。
+            bool discussAllowed =
+                discussableManager == null ||
+                discussableManager.HighlightsAllowed;
+
+            // 物理射线：墙体会自然遮挡后面的可讨论物体。
+            if (Physics.Raycast(
+                    ray,
+                    out RaycastHit hit,
+                    maxDistance,
+                    ~0,
+                    QueryTriggerInteraction.Ignore))
+            {
+                DiscussableObject candidate = hit.collider != null
+                    ? hit.collider.GetComponentInParent<DiscussableObject>()
+                    : null;
+
+                if (candidate != null &&
+                    discussAllowed &&
+                    candidate.CanInteract &&
+                    hit.distance < nearest)
+                {
+                    nearest = hit.distance;
+                    hitPoint = hit.point;
+                    hover = null;
+                    discussable = candidate;
+                }
+            }
+
             line.enabled = true;
             line.SetPosition(0, ray.origin);
             line.SetPosition(1, hitPoint);
-            SetLineColor(line, hover != null);
+            SetLineColor(line, hover != null || discussable != null);
 
             SetHover(index, hover);
+            SetDiscussableHover(index, discussable);
 
             bool pressed = OVRInput.GetDown(
                 OVRInput.Button.PrimaryIndexTrigger,
@@ -270,6 +331,34 @@ namespace Game.UI
             return fallback;
         }
 
+        private void SetDiscussableHover(
+            int index,
+            DiscussableObject target)
+        {
+            if (discussableHovered == null)
+                return;
+
+            if (discussableHovered[index] == target)
+                return;
+
+            discussableHovered[index] = target;
+
+            if (discussableManager == null)
+                return;
+
+            if (target != null)
+            {
+                discussableManager.SetHovered(
+                    index,
+                    target,
+                    hoverColor);
+            }
+            else
+            {
+                discussableManager.ClearHovered(index);
+            }
+        }
+
         /// <summary>进入 / 离开按钮时派发 hover 事件，让 UGUI 的 ColorBlock 真正有反馈。</summary>
         private void SetHover(int index, GameObject target)
         {
@@ -301,7 +390,10 @@ namespace Game.UI
                 return;
 
             for (int i = 0; i < hovered.Length; i++)
+            {
                 SetHover(i, null);
+                SetDiscussableHover(i, null);
+            }
         }
 
         private static void Dispatch<T>(
@@ -393,7 +485,6 @@ namespace Game.UI
         private void CreateMaterial()
         {
             Shader shader = Shader.Find("Sprites/Default");
-
             if (shader == null)
                 shader = Shader.Find("Universal Render Pipeline/Unlit");
 

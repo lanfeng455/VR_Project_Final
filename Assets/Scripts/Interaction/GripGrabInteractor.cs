@@ -218,11 +218,33 @@ namespace Game.Interaction
 
                 Grabbable candidate = col.GetComponentInParent<Grabbable>();
 
-                if (candidate == null || !candidate.GrabEnabled)
+                if (candidate == null)
                     continue;
+
+                if (!candidate.GrabEnabled)
+                {
+                    LogReject(candidate, "grabEnabled is off");
+                    continue;
+                }
 
                 if (IsHeldByOtherHand(candidate))
                     continue;
+
+                Rigidbody candidateBody = candidate.Body;
+
+                if (candidateBody == null)
+                {
+                    LogReject(candidate, "no Rigidbody on the Grabbable");
+                    continue;
+                }
+
+                if (candidateBody.isKinematic && candidate.SnappedAnchor == null)
+                {
+                    LogReject(
+                        candidate,
+                        "Rigidbody is kinematic and not snapped to a magnet");
+                    continue;
+                }
 
                 float distance = (col.ClosestPoint(center) - center)
                     .sqrMagnitude;
@@ -244,16 +266,17 @@ namespace Game.Interaction
 
             if (body.isKinematic)
             {
-                // 被磁铁吸住的日记是 kinematic：允许再次拿下，
+                // 被磁铁或白板吸住的纸是 kinematic：允许再次拿下，
                 // 但要在抓取之前先解除吸附，否则伺服推不动它。
-                if (best.SnappedAnchor == null)
-                    return;
-
-                best.SnappedAnchor.Detach();
+                best.SnappedAnchor.Detach(best);
 
                 if (body.isKinematic)
                     return;
             }
+
+            // 静置很久的刚体会休眠；只赋值速度不一定能唤醒它，
+            // 表现为抓上去但物体纹丝不动。
+            body.WakeUp();
 
             hand.Held = best;
             hand.Body = body;
@@ -312,6 +335,15 @@ namespace Game.Interaction
             }
 
             return false;
+        }
+
+        /// <summary>抓取被拒绝时打印一次原因，便于排查“拿不起来”的道具。</summary>
+        private static void LogReject(Grabbable candidate, string reason)
+        {
+            Debug.LogWarning(
+                "[GRAB] '" + candidate.name + "' cannot be grabbed: " +
+                reason + ".",
+                candidate);
         }
     }
 }

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Text;
+using UnityEngine;
 
 namespace Game.TTS
 {
@@ -63,6 +64,100 @@ namespace Game.TTS
             }
 
             return result;
+        }
+
+        /// <summary>
+        /// TTS 专用：先按正常句子切块，再把仍然过长的句子按逗号、
+        /// 分号、冒号、破折号切成更短的朗读片段。
+        /// 过长的单次合成请求很容易超时，表现就是「越读越没声」。
+        /// </summary>
+        public static List<string> SplitForSpeech(
+            string text,
+            int minChars,
+            int maxChars,
+            int speechChars)
+        {
+            List<string> chunks = Split(text, minChars, maxChars);
+
+            if (speechChars <= 0 || speechChars >= maxChars)
+                return chunks;
+
+            var result = new List<string>(chunks.Count);
+
+            foreach (string chunk in chunks)
+                SplitAtClauses(chunk, speechChars, result);
+
+            return result;
+        }
+
+        private static void SplitAtClauses(
+            string sentence,
+            int limit,
+            List<string> result)
+        {
+            string rest = sentence.Trim();
+
+            while (rest.Length > limit)
+            {
+                int cut = FindClauseCut(rest, limit);
+                string head = rest.Substring(0, cut).Trim();
+
+                if (head.Length > 0)
+                    result.Add(head);
+
+                rest = rest.Substring(cut).TrimStart(
+                    ' ', '\t', ',', ';', ':', '，', '；', '：', '、');
+            }
+
+            if (rest.Length > 0)
+                result.Add(rest);
+        }
+
+        private static int FindClauseCut(string text, int limit)
+        {
+            // 优先在限额内的最后一个从句标点处断开，
+            // 并保证尾巴不会短到只剩几个词。
+            for (int i = limit - 1; i > 15; i--)
+            {
+                if (!IsClauseBreak(text[i]))
+                    continue;
+
+                // 头尾都要够长，避免切出「Five years passed,」这种碎片。
+                if (i + 1 < 30)
+                    continue;
+
+                if (text.Length - (i + 1) < 15)
+                    continue;
+
+                return i + 1;
+            }
+
+            int space = text.LastIndexOf(' ', Mathf.Min(limit - 1,
+                                                        text.Length - 1));
+
+            if (space > 15 && text.Length - space >= 15)
+                return space + 1;
+
+            return Mathf.Min(limit, text.Length);
+        }
+
+        private static bool IsClauseBreak(char c)
+        {
+            switch (c)
+            {
+                case ',':
+                case ';':
+                case ':':
+                case '\u2014': // —
+                case '\u2013': // –
+                case '\uFF0C': // ，
+                case '\uFF1B': // ；
+                case '\uFF1A': // ：
+                case '\u3001': // 、
+                    return true;
+                default:
+                    return false;
+            }
         }
 
         private static List<string> SplitRaw(string text)
