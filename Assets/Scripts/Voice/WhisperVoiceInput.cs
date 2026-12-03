@@ -17,7 +17,8 @@ namespace Game.Voice
         [SerializeField] private MicrophoneRecord recorder;
 
         [Header("识别")]
-        [SerializeField] private string language = "en";
+        [Tooltip("Whisper 语言代码：en / zh / auto 等。zh 对中文识别明显更准。")]
+        [SerializeField] private string language = "zh";
         [Tooltip("短于该时长的录音直接丢弃。")]
         [SerializeField] private float minRecordingSeconds = 0.3f;
 

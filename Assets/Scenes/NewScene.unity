@@ -41185,7 +41185,8 @@ MonoBehaviour:
   - stateId: stage_3
     activate:
     - {fileID: 8385164412243825205}
-    deactivate: []
+    deactivate:
+    - {fileID: 253337426}
     notes: 
   - stateId: stage_4
     activate:

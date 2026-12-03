@@ -35,3 +35,6 @@ tmp_*.txt
 
 # Local art experiments (move to proper folder if needed)
 /Assets/Xinyu\ HONG/
+
+# 大字体资产：暂不入库
+Assets/Fonts/NotoSerifCJKsc-Black SDF.asset

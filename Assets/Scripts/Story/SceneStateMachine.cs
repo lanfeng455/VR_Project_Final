@@ -177,7 +177,16 @@ namespace Game.Story
                 return false;
             }
 
-            ApplyState(index);
+            // 逐级推进：从 CurrentStateIndex+1 到目标 index 每级都跑一遍。
+            // 这样每个 state 的 deactivate 天然成为"前进到下一级时要关的东西"，
+            // 不必在后续 state 里重复填同一组互斥物体。
+            int start = Mathf.Max(CurrentStateIndex + 1, 0);
+
+            for (int i = start; i <= index; i++)
+            {
+                ApplyState(i, finalTarget: i == index);
+            }
+
             message =
                 "Machine '" + machineId + "' is now in state '" +
                 stateId + "'.";
@@ -186,7 +195,7 @@ namespace Game.Story
             return true;
         }
 
-        private void ApplyState(int index)
+        private void ApplyState(int index, bool finalTarget = true)
         {
             if (index < 0 || index >= states.Count)
                 return;
@@ -198,8 +207,53 @@ namespace Game.Story
 
             CurrentStateIndex = index;
 
-            StateChanged?.Invoke(state.stateId);
-            AnyStateChanged?.Invoke(machineId, state.stateId);
+            // === 诊断日志 ===
+            // 中间级只打短日志，最终级打详细子物体列表（避免 Console 被刷爆）
+            Debug.Log(
+                "[Story FSM] ApplyState(" + machineId + "/" +
+                state.stateId + ")" +
+                (finalTarget ? " [FINAL]" : " [intermediate]") +
+                " — activate " +
+                (state.activate != null ? state.activate.Length : 0) +
+                " objects, deactivate " +
+                (state.deactivate != null ? state.deactivate.Length : 0),
+                this
+            );
+
+            if (finalTarget && state.activate != null)
+            {
+                for (int i = 0; i < state.activate.Length; i++)
+                {
+                    var go = state.activate[i];
+                    if (go == null) continue;
+
+                    Debug.Log(
+                        "  + [" + go.name + "] activeSelf=" +
+                        go.activeSelf + " activeInHierarchy=" +
+                        go.activeInHierarchy,
+                        go
+                    );
+
+                    var t = go.transform;
+                    for (int j = 0; j < t.childCount; j++)
+                    {
+                        var child = t.GetChild(j).gameObject;
+                        Debug.Log(
+                            "    child: [" + child.name + "] activeSelf=" +
+                            child.activeSelf + " activeInHierarchy=" +
+                            child.activeInHierarchy,
+                            child
+                        );
+                    }
+                }
+            }
+
+            // 事件只在最终目标状态上触发，避免订阅者被中间级打扰
+            if (finalTarget)
+            {
+                StateChanged?.Invoke(state.stateId);
+                AnyStateChanged?.Invoke(machineId, state.stateId);
+            }
         }
 
         private static void Apply(GameObject[] objects, bool active)

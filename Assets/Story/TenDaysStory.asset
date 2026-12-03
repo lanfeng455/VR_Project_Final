@@ -78,12 +78,10 @@ MonoBehaviour:
     triggerDescription: "\u73A9\u5BB6\u7528\u5C01\u95ED\u5F0F\u662F/\u5426\u95EE\u9898\u786E\u8BA4\u4E86
       B\uFF08\u6B7B\u8005\uFF09\u662F\u56E0\u4E3A\u4E00\u6C27\u5316\u78B3\uFF08CO\uFF09\u4E2D\u6BD2\u800C\u6B7B\u7684\u3002"
     examples:
-    - Was B killed by the reader?
-    - Was B's death related to the reader?
-    - Did the reader kill B?
-    - Was the victim killed by the reader?
-    - Was the writer killed by the reader?
-    - Did the reader kill the writer?
+    - Was B killed by the CO?
+    - Was B's death related to CO (Carbon Monoxide)?
+    - Did carbon monoxide kill B?
+    - Was the victim died because of the carbon monoxide?
     extraReply: Yes! Have you ever checked the charcoal in the kitchen? If you feel
       ready to complete the whole story, just click the Answer button on the TV.
     replyOnHit: 
